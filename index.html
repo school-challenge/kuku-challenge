@@ -34,6 +34,8 @@
   button:disabled { background: #b8c2cf; cursor: default; }
   .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.08); margin-bottom: 14px; }
   label { display: block; font-size: 18px; margin: 10px 0 6px; }
+  /* iPadでは user-select:none があると入力欄・ドロップダウンが反応しないため、入力部品だけ解除 */
+  select, input, textarea { -webkit-user-select: auto; user-select: auto; }
   select, input[type=number] { font: inherit; font-size: 22px; padding: 8px; width: 100%; border: 2px solid #c9d3e0; border-radius: 10px; background: #fff; }
   .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .center { text-align: center; }
@@ -61,7 +63,7 @@
   .pad button.next { grid-column: span 3; background: #2fa66a; color: #fff; border: none; font-size: 28px; }
   .result { font-size: 40px; font-weight: bold; text-align: center; margin: 20px 0; }
   .best { text-align: center; color: #d48a00; font-size: 22px; font-weight: bold; min-height: 30px; }
-  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: center; justify-content: center; }
+  .modal-bg { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: center; justify-content: center; }
   .modal-bg.open { display: flex; }
   .modal { background: #fff; border-radius: 16px; padding: 24px; width: min(90%, 420px); text-align: center; }
   .modal p { font-size: 20px; margin: 0 0 20px; white-space: pre-line; }
@@ -74,15 +76,25 @@
   .scope { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .scope button { background: #fff; color: #223; border: 3px solid #c9d3e0; padding: 8px 14px; font-weight: bold; }
   .scope button.sel { border-color: #2fa66a; background: #e5f6ec; }
-  .countdown { position: fixed; inset: 0; background: rgba(244,247,251,.92); display: none; align-items: center; justify-content: center; z-index: 50; pointer-events: none; font-size: 160px; font-weight: bold; color: #3b7ddd; }
+  .countdown { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(244,247,251,.92); display: none; align-items: center; justify-content: center; z-index: 50; pointer-events: none; font-size: 160px; font-weight: bold; color: #3b7ddd; }
   .countdown.open { display: flex; }
   .countdown span { animation: pop .9s ease-out; }
   @keyframes pop { 0% { transform: scale(1.6); opacity: 0; } 30% { transform: scale(1); opacity: 1; } }
   .export-info { font-size: 17px; background: #fff6d6; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
   .export-info.old { background: #ffe6e6; color: #a33; font-weight: bold; }
+  .footer { text-align: center; font-size: 14px; color: #778; margin-top: 40px; }
+  #errBox { display: none; position: fixed; left: 0; right: 0; bottom: 0; background: #d9534f; color: #fff; font-size: 14px; padding: 8px; z-index: 200; }
 </style>
 </head>
 <body>
+<div id="errBox"></div>
+<script>
+// エラーが起きたら画面下に表示(iPadなどで原因を調べるため)
+window.onerror = function (msg, src, line) {
+  var b = document.getElementById("errBox");
+  if (b) { b.style.display = "block"; b.textContent = "エラー: " + msg + " (行 " + line + ")"; }
+};
+</script>
 
 <!-- ログイン画面 -->
 <div id="login" class="screen active">
@@ -95,6 +107,7 @@
     </div>
     <button class="big" onclick="doLogin()">ログイン</button>
   </div>
+  <div class="footer">© 2026 muro | v0.1 (2026-12-11)</div>
 </div>
 
 <!-- 掛算メニュー選択画面 -->
@@ -645,11 +658,12 @@ function renderRanking() {
   $("rankBody").innerHTML = top.length ? top.map((x, i) => {
     const [y, c, n] = x.k.split("-");
     const me = user && x.k === user.key ? ' style="background:#fff6d6;font-weight:bold"' : "";
-    return `<tr${me}><td>${i + 1}</td><td>${y}年${c}組 ${n}番</td><td>${fmt(x.best)}</td><td>${x.q ?? "-"}</td></tr>`;
+    return `<tr${me}><td>${i + 1}</td><td>${y}年${c}組 ${n}番</td><td>${fmt(x.best)}</td><td>${x.q != null ? x.q : "-"}</td></tr>`;
   }).join("") : '<tr><td colspan="4">まだ記録がありません</td></tr>';
 }
 
 // ===== CSV =====
+const nz = v => (v == null ? "" : v);
 const CSV_HEAD = ["年","組","番号","コース","端末ID","回数","ベスト秒","ベスト問題数","前回秒","前回日時"];
 function showCsv() { $("devIdLabel").textContent = DEVICE_ID; $("csvMsg").textContent = ""; renderExportInfo(); show("csv"); }
 // 最後に移出した日時の表示(14日以上たっていたら赤く表示)
@@ -673,7 +687,7 @@ function exportCsv() {
       const rec = records[k][co]; if (!rec || !rec.dev) return;
       Object.keys(rec.dev).sort().forEach(dev => {
         const x = rec.dev[dev];
-        lines.push([y, c, n, co === "R" ? "ランダム" : co, dev, x.count, x.best ?? "", x.bestQ ?? "", x.last ?? "", x.lastDate ?? ""].join(","));
+        lines.push([y, c, n, co === "R" ? "ランダム" : co, dev, x.count, nz(x.best), nz(x.bestQ), nz(x.last), nz(x.lastDate)].join(","));
       });
     });
   });
