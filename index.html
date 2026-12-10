@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="九九">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#3b7ddd">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>九九チャレンジ</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", sans-serif;
+    background: #f4f7fb; color: #223; user-select: none; -webkit-user-select: none;
+  }
+  .screen { display: none; max-width: 760px; margin: 0 auto; padding: 16px; min-height: 100%; }
+  .screen.active { display: block; }
+  h1 { font-size: 28px; text-align: center; margin: 8px 0 16px; }
+  h2 { font-size: 22px; margin: 8px 0 12px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+  .who { font-size: 18px; font-weight: bold; }
+  button {
+    font: inherit; border: none; border-radius: 12px; cursor: pointer;
+    background: #3b7ddd; color: #fff; padding: 12px 18px; font-size: 18px;
+  }
+  button:active { transform: scale(0.97); }
+  button.sub { background: #e3e9f2; color: #223; }
+  button.warn { background: #d9534f; }
+  button:disabled { background: #b8c2cf; cursor: default; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.08); margin-bottom: 14px; }
+  label { display: block; font-size: 18px; margin: 10px 0 6px; }
+  select, input[type=number] { font: inherit; font-size: 22px; padding: 8px; width: 100%; border: 2px solid #c9d3e0; border-radius: 10px; background: #fff; }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .center { text-align: center; }
+  .big { width: 100%; padding: 16px; font-size: 22px; margin-top: 12px; }
+  .menu-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .courses { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .course { background: #fff; color: #223; border: 3px solid #c9d3e0; padding: 16px 4px; font-size: 22px; font-weight: bold; }
+  .course.sel { border-color: #3b7ddd; background: #e6f0ff; }
+  .course.rand { grid-column: span 5; }
+  .info { font-size: 16px; color: #556; margin-top: 8px; text-align: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 17px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid #e3e9f2; text-align: center; }
+  th { background: #eef3fa; }
+  /* 問題画面 */
+  #quiz .top { display: flex; justify-content: space-between; font-size: 20px; margin-bottom: 8px; }
+  .qbox { background: #fff; border-radius: 16px; text-align: center; font-size: 56px; font-weight: bold; padding: 18px 8px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .abox { background: #fffbe6; border: 3px solid #f0c541; border-radius: 16px; text-align: center; font-size: 48px; font-weight: bold; height: 80px; line-height: 74px; margin: 12px 0; }
+  .abox.ng { background: #ffe6e6; border-color: #d9534f; animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  .msg { text-align: center; font-size: 20px; height: 28px; color: #d9534f; font-weight: bold; }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pad button { font-size: 32px; padding: 14px 0; background: #fff; color: #223; border: 2px solid #c9d3e0; }
+  .pad button.bs { background: #fde9d9; }
+  .pad button.clr { background: #eee; }
+  .pad button.next { grid-column: span 3; background: #2fa66a; color: #fff; border: none; font-size: 28px; }
+  .result { font-size: 40px; font-weight: bold; text-align: center; margin: 20px 0; }
+  .best { text-align: center; color: #d48a00; font-size: 22px; font-weight: bold; min-height: 30px; }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #fff; border-radius: 16px; padding: 24px; width: min(90%, 420px); text-align: center; }
+  .modal p { font-size: 20px; margin: 0 0 20px; white-space: pre-line; }
+  .modal .btns { display: flex; gap: 12px; justify-content: center; }
+  .modal .btns button { min-width: 120px; }
+  .guide { font-size: 18px; font-weight: bold; margin: 0 0 8px; }
+  .rank-title { font-size: 24px; text-align: center; background: #e6f0ff; border-radius: 12px; padding: 10px; margin: 16px 0 8px; color: #1d4f9a; }
+  .chk { display: flex; align-items: center; gap: 10px; }
+  .chk input { width: 28px; height: 28px; }
+  .scope { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .scope button { background: #fff; color: #223; border: 3px solid #c9d3e0; padding: 8px 14px; font-weight: bold; }
+  .scope button.sel { border-color: #2fa66a; background: #e5f6ec; }
+  .countdown { position: fixed; inset: 0; background: rgba(244,247,251,.92); display: none; align-items: center; justify-content: center; z-index: 50; pointer-events: none; font-size: 160px; font-weight: bold; color: #3b7ddd; }
+  .countdown.open { display: flex; }
+  .countdown span { animation: pop .9s ease-out; }
+  @keyframes pop { 0% { transform: scale(1.6); opacity: 0; } 30% { transform: scale(1); opacity: 1; } }
+  .export-info { font-size: 17px; background: #fff6d6; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .export-info.old { background: #ffe6e6; color: #a33; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<!-- ログイン画面 -->
+<div id="login" class="screen active">
+  <h1>九九チャレンジ</h1>
+  <div class="card">
+    <div class="row3">
+      <div><label>年(ねん)</label><select id="lgYear"></select></div>
+      <div><label>組(くみ)</label><select id="lgClass"></select></div>
+      <div><label>番号(ばんごう)</label><select id="lgNo"></select></div>
+    </div>
+    <button class="big" onclick="doLogin()">ログイン</button>
+  </div>
+</div>
+
+<!-- 掛算メニュー選択画面 -->
+<div id="menu" class="screen">
+  <div class="bar"><span class="who" id="whoMenu"></span><button class="sub" onclick="logout()">ログアウト</button></div>
+  <div class="card">
+    <h2>コースをえらぼう</h2>
+    <div class="courses" id="courseList"></div>
+    <div class="info" id="courseInfo"></div>
+    <button class="big" id="btnStart" onclick="startQuiz()" disabled>スタート</button>
+  </div>
+  <div class="export-info admin-only" id="exportInfoMenu"></div>
+  <div class="menu-grid">
+    <button class="sub" onclick="showRecords()">わたしのせいせき</button>
+    <button class="sub" onclick="showRanking()">みんなのせいせき</button>
+    <button class="sub admin-only" onclick="showCsv()">成績の移入/移出</button>
+    <button class="sub admin-only" onclick="showSettings()">カスタマイズ</button>
+  </div>
+</div>
+
+<!-- 問題&解答画面 -->
+<div id="quiz" class="screen">
+  <div class="top"><span id="qCourse"></span><span id="qProgress"></span><span>⏱ <b id="qTime">0.0</b>秒</span></div>
+  <div class="qbox" id="qText"></div>
+  <div class="abox" id="aBox"></div>
+  <div class="msg" id="qMsg"></div>
+  <div class="pad" id="pad"></div>
+  <div class="center" style="margin-top:12px"><button class="sub" onclick="quitQuiz()">やめる</button></div>
+  <div class="countdown" id="countdown"></div>
+</div>
+
+<!-- 結果画面 -->
+<div id="finish" class="screen">
+  <h1>おわり!</h1>
+  <div class="card">
+    <div class="center" id="fCourse" style="font-size:22px"></div>
+    <div class="result" id="fTime"></div>
+    <div class="center" id="fMiss" style="font-size:20px"></div>
+    <div class="best" id="fBest"></div>
+    <button class="big" onclick="startQuiz()">もういちど</button>
+    <button class="big sub" onclick="show('menu')">メニューへ</button>
+  </div>
+</div>
+
+<!-- 成績表示画面 -->
+<div id="records" class="screen">
+  <div class="bar"><span class="who" id="whoRec"></span><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="card">
+    <h2>わたしのせいせき</h2>
+    <table>
+      <thead><tr><th>コース</th><th>回数</th><th>ベスト</th><th>前回</th><th>前回の日</th></tr></thead>
+      <tbody id="recBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- みんなのせいせき画面 -->
+<div id="ranking" class="screen">
+  <div class="bar"><h2 style="margin:0">みんなのせいせき</h2><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="card">
+    <p class="guide">▼ 見たいはんいをえらんでね</p>
+    <div class="scope" id="rankScope"></div>
+    <p class="guide">▼ 見たいコースをえらんでね</p>
+    <div class="courses" id="rankCourses"></div>
+    <div class="rank-title" id="rankTitle"></div>
+    <table>
+      <thead><tr><th>じゅんい</th><th>なまえ</th><th>ベスト</th><th>問題数</th></tr></thead>
+      <tbody id="rankBody"></tbody>
+    </table>
+    <div class="info">このコースの、この端末に記録されている成績(移入したものもふくむ)のベスト10です</div>
+  </div>
+</div>
+
+<!-- 成績移入/移出画面 -->
+<div id="csv" class="screen">
+  <div class="bar"><h2 style="margin:0">成績の移入/移出</h2><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="card">
+    <h2>移出(CSV出力)</h2>
+    <div class="export-info" id="exportInfoCsv"></div>
+    <p>この端末に保存されている全員の成績をCSVファイルに出力します。<br>この端末のID:<b id="devIdLabel"></b></p>
+    <button onclick="exportCsv()">CSVを出力</button>
+  </div>
+  <div class="card">
+    <h2>移入(CSV読込)</h2>
+    <p>CSVの成績をこの端末に取り込みます。成績は端末IDごとに管理するので、同じCSVを何回取り込んでも回数は重複しません。回数は全端末の合計、ベストは全端末で一番良い記録になります。</p>
+    <input type="file" id="csvFile" accept=".csv,text/csv" style="font-size:18px">
+    <button style="margin-top:10px" onclick="importCsv()">取り込む</button>
+    <div class="info" id="csvMsg"></div>
+  </div>
+  <div class="card">
+    <h2>全データ消去</h2>
+    <button class="warn" onclick="clearAll()">この端末の成績をすべて消す</button>
+  </div>
+</div>
+
+<!-- カスタマイズ画面 -->
+<div id="settings" class="screen">
+  <div class="bar"><h2 style="margin:0">カスタマイズ</h2><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="card">
+    <h2>問題数</h2>
+    <p style="font-size:18px;margin:4px 0">1~9の段:昇順 9問・降順 9問(固定)</p>
+    <label>1~9の段:ランダム(1~50問)</label><input type="number" id="sRand" min="1" max="50">
+    <label>ランダム(九九全体)(1~99問)</label><input type="number" id="sAll" min="1" max="99">
+    <h2 style="margin-top:20px">答えの入力</h2>
+    <label class="chk"><input type="checkbox" id="sAutoNext"> 自動で判定する(答えの桁数まで入力したら「つぎへ」を押さなくても判定)</label>
+    <h2 style="margin-top:20px">音</h2>
+    <label class="chk"><input type="checkbox" id="sSound"> 正解・不正解の音を鳴らす</label>
+    <label class="chk"><input type="checkbox" id="sSpeak"> 問題文を読み上げる</label>
+    <label>読み上げ方</label>
+    <select id="sSpeakMode">
+      <option value="kuku">九九読み(例:はちいちが)</option>
+      <option value="kake">かけ算読み(例:8 かける 1 は)</option>
+    </select>
+    <button class="big" onclick="saveSettings()">保存</button>
+    <button class="big sub" onclick="resetSettings()">初期値にもどす</button>
+    <div class="info" id="setMsg"></div>
+  </div>
+</div>
+
+<!-- 管理者暗証番号 -->
+<div class="modal-bg" id="pwBg">
+  <div class="modal">
+    <p>管理者の暗証番号を入力してください</p>
+    <input type="password" id="pwInput" autocomplete="off" autocapitalize="off" spellcheck="false"
+      style="font-size:22px;padding:8px;width:100%;border:2px solid #c9d3e0;border-radius:10px;margin-bottom:16px">
+    <div class="btns"><button class="sub" id="pwNo">やめる</button><button id="pwYes">OK</button></div>
+  </div>
+</div>
+
+<!-- 確認ダイアログ -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <p id="modalMsg"></p>
+    <div class="btns"><button class="sub" id="modalNo">いいえ</button><button id="modalYes">はい</button></div>
+  </div>
+</div>
+
+<script>
+// ===== 保存データ =====
+// records = { "年-組-番号": { "1": { dev: { 端末ID: {count,best,bestQ,last,lastDate} } }, ... "R": {...} } }
+// 端末IDごとに記録するので、複数端末のCSVを取り込んでも回数を正しく合計できる
+const KEY_REC = "kuku_records_v1";
+const KEY_SET = "kuku_settings_v1";
+const KEY_DEV = "kuku_device_id";
+const KEY_EXP = "kuku_last_export";
+const DEFAULT_SET = { asc: 9, desc: 9, rand: 7, all: 25, sound: true, speak: false, speakMode: "kuku", autoNext: false };
+const COURSES = ["1","2","3","4","5","6","7","8","9","R"];
+
+function load(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch (e) { return def; }
+}
+function save(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { note("保存できませんでした"); }
+}
+// ブラウザ標準の alert/confirm は環境によって表示されないため、画面内のダイアログを使う
+function ask(msg, yes = "はい", no = "いいえ") {
+  return new Promise(res => {
+    $("modalMsg").textContent = msg;
+    $("modalYes").textContent = yes;
+    $("modalNo").textContent = no;
+    $("modalNo").style.display = no ? "" : "none";
+    $("modalBg").classList.add("open");
+    const done = v => { $("modalBg").classList.remove("open"); $("modalYes").onclick = $("modalNo").onclick = null; res(v); };
+    $("modalYes").onclick = () => done(true);
+    $("modalNo").onclick = () => done(false);
+  });
+}
+function note(msg) { return ask(msg, "OK", null); }
+let records = load(KEY_REC, {});
+// 端末ID(初回に自動作成)
+let DEVICE_ID = null;
+try { DEVICE_ID = localStorage.getItem(KEY_DEV); } catch (e) {}
+if (!DEVICE_ID) {
+  DEVICE_ID = "D" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
+  try { localStorage.setItem(KEY_DEV, DEVICE_ID); } catch (e) {}
+}
+// 旧形式(端末IDなし)のデータをこの端末の記録として変換
+(function migrate() {
+  let changed = false;
+  Object.values(records).forEach(u => Object.keys(u).forEach(c => {
+    if (u[c] && !u[c].dev) { u[c] = { dev: { [DEVICE_ID]: u[c] } }; changed = true; }
+  }));
+  if (changed) save(KEY_REC, records);
+})();
+// 全端末分をまとめた成績
+function summary(rec) {
+  if (!rec || !rec.dev) return null;
+  const s = { count: 0, best: null, bestQ: null, last: null, lastDate: null };
+  Object.values(rec.dev).forEach(d => {
+    s.count += d.count || 0;
+    if (d.best != null && (s.best == null || d.best < s.best)) { s.best = d.best; s.bestQ = d.bestQ; }
+    if (d.lastDate && (!s.lastDate || d.lastDate > s.lastDate)) { s.last = d.last; s.lastDate = d.lastDate; }
+  });
+  return s;
+}
+let settings = Object.assign({}, DEFAULT_SET, load(KEY_SET, {}), { asc: 9, desc: 9 });  // 昇順・降順は9問固定
+
+// ===== 共通 =====
+let user = null;      // {y,c,n,key}
+let course = null;    // "1"~"9" または "R"
+const $ = id => document.getElementById(id);
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  $(id).classList.add("active");
+}
+function courseName(c) { return c === "R" ? "ランダム" : c + "の段"; }
+function fmt(sec) { return sec == null ? "-" : sec.toFixed(1) + "秒"; }
+function userLabel(u) { return `${u.y}年${u.c}組 ${u.n}番`; }
+function fillSelect(el, max) {
+  for (let i = 1; i <= max; i++) el.add(new Option(i, i));
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// ===== ログイン =====
+fillSelect($("lgYear"), 6); fillSelect($("lgClass"), 3); fillSelect($("lgNo"), 35);
+// 管理者の暗証番号(SHA-256のハッシュ値で保持。暗証番号そのものはコードに書かない)
+const ADMIN_PW_HASH = "420c4676fdc77f06ad455ff8c8a18d8c0398f1c76c76f4ea5c1b981a39daae74";
+function sha256(str) {   // 小さなSHA-256(どの環境でも同じように動くよう自前で計算)
+  const K = [], H = [];
+  let n = 2, c = 0;
+  const frac = x => ((x - Math.floor(x)) * 4294967296) | 0;
+  while (c < 64) {
+    let prime = true;
+    for (let f = 2; f * f <= n; f++) if (n % f === 0) { prime = false; break; }
+    if (prime) { if (c < 8) H[c] = frac(Math.pow(n, 1 / 2)); K[c++] = frac(Math.pow(n, 1 / 3)); }
+    n++;
+  }
+  const bytes = Array.from(new TextEncoder().encode(str));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 255);
+  const ror = (x, y) => (x >>> y) | (x << (32 - y));
+  for (let i = 0; i < bytes.length; i += 64) {
+    const w = [];
+    for (let j = 0; j < 16; j++) w[j] = (bytes[i + j * 4] << 24) | (bytes[i + j * 4 + 1] << 16) | (bytes[i + j * 4 + 2] << 8) | bytes[i + j * 4 + 3];
+    for (let j = 16; j < 64; j++) {
+      const s0 = ror(w[j - 15], 7) ^ ror(w[j - 15], 18) ^ (w[j - 15] >>> 3);
+      const s1 = ror(w[j - 2], 17) ^ ror(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+      w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0;
+    }
+    let [a, b, cc, d, e, f, g, h] = H;
+    for (let j = 0; j < 64; j++) {
+      const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[j] + w[j]) | 0;
+      const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & cc) ^ (b & cc))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = cc; cc = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, cc, d, e, f, g, h].forEach((v, k) => H[k] = (H[k] + v) | 0);
+  }
+  return H.map(v => (v >>> 0).toString(16).padStart(8, "0")).join("");
+}
+function askPassword() {
+  return new Promise(res => {
+    const inp = $("pwInput"); inp.value = "";
+    $("pwBg").classList.add("open"); setTimeout(() => inp.focus(), 50);
+    const done = v => { $("pwBg").classList.remove("open"); $("pwYes").onclick = $("pwNo").onclick = inp.onkeydown = null; res(v); };
+    $("pwYes").onclick = () => done(inp.value);
+    $("pwNo").onclick = () => done(null);
+    inp.onkeydown = e => { if (e.key === "Enter") done(inp.value); };
+  });
+}
+
+async function doLogin() {
+  const y = $("lgYear").value, c = $("lgClass").value, n = $("lgNo").value;
+  if (!(await ask(`${y}年${c}組 ${n}番 でいいですか?`))) return;
+  const admin = y === "6" && c === "3" && n === "35";
+  if (admin) {
+    const pw = await askPassword();
+    if (pw === null) return;
+    if (sha256(pw) !== ADMIN_PW_HASH) { await note("暗証番号がちがいます"); return; }
+  }
+  user = { y, c, n, key: `${y}-${c}-${n}`, admin };
+  $("whoMenu").textContent = userLabel(user) + (user.admin ? "(管理者)" : "");
+  document.querySelectorAll(".admin-only").forEach(el => el.style.display = user.admin ? "" : "none");
+  course = null; renderCourses(); renderExportInfo();
+  show("menu");
+}
+function logout() { user = null; show("login"); }
+
+// ===== コース選択 =====
+function questionCount(c) {
+  return c === "R" ? settings.all : settings.asc + settings.desc + settings.rand;
+}
+function renderCourses() {
+  const box = $("courseList"); box.innerHTML = "";
+  COURSES.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "course" + (c === "R" ? " rand" : "") + (c === course ? " sel" : "");
+    b.textContent = courseName(c);
+    b.onclick = () => { course = c; renderCourses(); };
+    box.appendChild(b);
+  });
+  $("btnStart").disabled = !course;
+  $("courseInfo").textContent = course ? `${courseName(course)}:${questionCount(course)}問` : "";
+}
+
+// ===== 問題作成 =====
+function makeQuestions(c) {
+  const qs = [];
+  if (c === "R") {
+    const all = [];
+    for (let a = 1; a <= 9; a++) for (let b = 1; b <= 9; b++) all.push([a, b]);
+    let pool = [];
+    while (qs.length < settings.all) {
+      if (pool.length === 0) pool = shuffle(all.slice());
+      qs.push(pool.pop());
+    }
+  } else {
+    const d = Number(c);
+    for (let i = 1; i <= settings.asc; i++) qs.push([d, i]);
+    for (let i = 9; i > 9 - settings.desc; i--) qs.push([d, i]);
+    let pool = [];
+    for (let k = 0; k < settings.rand; k++) {
+      if (pool.length === 0) pool = shuffle([1,2,3,4,5,6,7,8,9]);
+      qs.push([d, pool.pop()]);
+    }
+  }
+  return qs;
+}
+
+// ===== 問題&解答 =====
+let qs = [], qi = 0, input = "", startTime = 0, timer = null, miss = 0, playing = false;
+
+// テンキー作成
+(function buildPad() {
+  const keys = ["7","8","9","4","5","6","1","2","3","C","0","BS"];
+  keys.forEach(k => {
+    const b = document.createElement("button");
+    b.textContent = k === "BS" ? "⌫" : k === "C" ? "C" : k;
+    if (k === "BS") b.className = "bs";
+    if (k === "C") b.className = "clr";
+    b.onclick = () => press(k);
+    $("pad").appendChild(b);
+  });
+  const nx = document.createElement("button");
+  nx.className = "next"; nx.textContent = "つぎへ ▶"; nx.onclick = () => press("NEXT");
+  $("pad").appendChild(nx);
+})();
+
+let cdTimer = null;
+function tick(f) {   // カウントダウン用の短い音
+  if (!settings.sound || !audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain(), st = audioCtx.currentTime;
+  o.frequency.value = f; g.gain.setValueAtTime(0.2, st); g.gain.exponentialRampToValueAtTime(0.001, st + 0.15);
+  o.connect(g); g.connect(audioCtx.destination); o.start(st); o.stop(st + 0.15);
+}
+function startQuiz() {
+  if (!course) return;
+  unlockAudio();   // iPadではボタン操作の中で音を有効にする必要がある
+  // iPadではボタン操作の中で一度読み上げを呼ばないと、あとで読み上げできないため無音で呼んでおく
+  if (settings.speak && window.speechSynthesis) {
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+  }
+  qs = makeQuestions(course);
+  if (qs.length === 0) { note("問題数が0です。カスタマイズで設定してください。"); return; }
+  qi = 0; input = ""; miss = 0; playing = false;
+  $("qCourse").textContent = courseName(course);
+  $("qText").textContent = ""; $("qProgress").textContent = `1 / ${qs.length}`;
+  $("qTime").textContent = "0.0"; input = ""; updateAnswer(); $("qMsg").textContent = "";
+  clearInterval(timer);
+  show("quiz");
+  // 3・2・1 のカウントダウン後に計測スタート
+  const cd = $("countdown"); cd.classList.add("open");
+  let n = 3;
+  const step = () => {
+    if (n > 0) {
+      cd.innerHTML = `<span>${n}</span>`; tick(660); n--;
+      cdTimer = setTimeout(step, 1000);
+    } else {
+      cd.classList.remove("open"); cdTimer = null; tick(1320);
+      playing = true; showQuestion();
+      startTime = Date.now();
+      timer = setInterval(() => { $("qTime").textContent = ((Date.now() - startTime) / 1000).toFixed(1); }, 100);
+    }
+  };
+  step();
+}
+// 効果音(音声ファイルを使わず、その場で音を作る)
+let audioCtx = null;
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+function beep(ok) {
+  if (!settings.sound || !audioCtx) return;
+  const notes = ok ? [[880, 0], [1320, 0.09]] : [[220, 0], [180, 0.15]];
+  notes.forEach(([f, t]) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = ok ? "sine" : "square"; o.frequency.value = f;
+    const st = audioCtx.currentTime + t, len = ok ? 0.12 : 0.18;
+    g.gain.setValueAtTime(0.25, st); g.gain.exponentialRampToValueAtTime(0.001, st + len);
+    o.connect(g); g.connect(audioCtx.destination); o.start(st); o.stop(st + len);
+  });
+}
+// 九九の読み方(答えの前まで)。KUKU_YOMI[a-1][b-1]
+const KUKU_YOMI = [
+  ["いんいち","いんに","いんさん","いんし","いんご","いんろく","いんしち","いんはち","いんく"],
+  ["にいち","ににん","にさん","にし","にご","にろく","にしち","にはち","にく"],
+  ["さんいち","さんに","さざん","さんし","さんご","さぶろく","さんしち","さんぱ","さんく"],
+  ["しいち","しに","しさん","しし","しご","しろく","ししち","しは","しく"],
+  ["ごいち","ごに","ごさん","ごし","ごご","ごろく","ごしち","ごは","ごっく"],
+  ["ろくいち","ろくに","ろくさん","ろくし","ろくご","ろくろく","ろくしち","ろくは","ろっく"],
+  ["しちいち","しちに","しちさん","しちし","しちご","しちろく","しちしち","しちは","しちく"],
+  ["はちいち","はちに","はちさん","はっし","はちご","はちろく","はちしち","はっぱ","はっく"],
+  ["くいち","くに","くさん","くし","くご","くろく","くしち","くは","くく"]
+];
+// 答えが1桁のときだけ「が」を付ける(例:はちいちが はち / はっく しちじゅうに)
+function kukuText(a, b) { return KUKU_YOMI[a - 1][b - 1] + (a * b < 10 ? "が" : ""); }
+
+// 問題文の読み上げ
+function speakQuestion(a, b) {
+  if (!settings.speak || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const text = settings.speakMode === "kake" ? `${a} かける ${b} は` : kukuText(a, b);
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ja-JP"; u.rate = 1.1;
+  speechSynthesis.speak(u);
+}
+function stopSpeak() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+
+function showQuestion() {
+  const [a, b] = qs[qi];
+  $("qText").textContent = `${a} × ${b} =`;
+  $("qProgress").textContent = `${qi + 1} / ${qs.length}`;
+  input = ""; updateAnswer(); $("qMsg").textContent = "";
+  speakQuestion(a, b);
+}
+function updateAnswer() { $("aBox").textContent = input; $("aBox").classList.remove("ng"); }
+function press(k) {
+  if (!playing) return;
+  if (/^\d$/.test(k)) {
+    if (input.length < 2) input += k;
+    updateAnswer(); $("qMsg").textContent = "";
+    // 自動判定モード:答えの桁数まで入力したら判定する
+    if (settings.autoNext) {
+      const [a, b] = qs[qi];
+      if (input.length >= String(a * b).length) checkAnswer();
+    }
+  }
+  else if (k === "BS") { input = input.slice(0, -1); updateAnswer(); }
+  else if (k === "C") { input = ""; updateAnswer(); }
+  else if (k === "NEXT") checkAnswer();
+}
+function checkAnswer() {
+  if (input === "") return;
+  const [a, b] = qs[qi];
+  if (Number(input) === a * b) {
+    beep(true);
+    qi++;
+    if (qi >= qs.length) finishQuiz(); else showQuestion();
+  } else {
+    miss++; beep(false);
+    const box = $("aBox"); box.classList.remove("ng"); void box.offsetWidth; box.classList.add("ng");
+    $("qMsg").textContent = "ちがうよ。もういちど!";
+    input = "";
+    setTimeout(() => { if ($("aBox").classList.contains("ng")) $("aBox").textContent = ""; }, 400);
+  }
+}
+async function quitQuiz() {
+  if (cdTimer) {   // カウントダウン中はそのままやめる
+    clearTimeout(cdTimer); cdTimer = null; $("countdown").classList.remove("open"); show("menu"); return;
+  }
+  if (!playing) return;
+  playing = false;                       // 確認中は入力を止める
+  const pausedAt = Date.now();
+  if (await ask("やめますか?\n(記録はのこりません)", "やめる", "つづける")) {
+    clearInterval(timer); stopSpeak(); show("menu");
+  } else {
+    startTime += Date.now() - pausedAt;  // 確認していた時間はタイムに入れない
+    playing = true;
+  }
+}
+function finishQuiz() {
+  playing = false; clearInterval(timer); stopSpeak();
+  const sec = Math.round((Date.now() - startTime) / 100) / 10;
+  const r = (records[user.key] = records[user.key] || {});
+  const rec = (r[course] = r[course] || { dev: {} });
+  const before = summary(rec);
+  const isBest = before.best == null || sec < before.best;
+  const d = (rec.dev[DEVICE_ID] = rec.dev[DEVICE_ID] || { count: 0, best: null, bestQ: null, last: null, lastDate: null });
+  d.count++; d.last = sec; d.lastDate = new Date().toISOString();
+  if (d.best == null || sec < d.best) { d.best = sec; d.bestQ = qs.length; }
+  save(KEY_REC, records);
+  $("fCourse").textContent = `${courseName(course)}(${qs.length}問)`;
+  $("fTime").textContent = fmt(sec);
+  $("fMiss").textContent = `まちがい:${miss}回`;
+  $("fBest").textContent = isBest ? "★ じこベスト!" : `ベスト:${fmt(before.best)}`;
+  show("finish");
+}
+
+// パソコンのキーボードでも入力できるように
+document.addEventListener("keydown", e => {
+  if (!$("quiz").classList.contains("active")) return;
+  if (/^\d$/.test(e.key)) press(e.key);
+  else if (e.key === "Backspace") { e.preventDefault(); press("BS"); }
+  else if (e.key === "Enter") press("NEXT");
+  else if (e.key === "Escape" || e.key === "Delete") press("C");
+});
+
+// ===== 成績表示 =====
+function showRecords() {
+  $("whoRec").textContent = userLabel(user);
+  const r = records[user.key] || {};
+  $("recBody").innerHTML = COURSES.map(c => {
+    const x = summary(r[c]);
+    const d = x && x.lastDate ? new Date(x.lastDate) : null;
+    return `<tr><td>${courseName(c)}</td><td>${x ? x.count : 0}</td><td>${x ? fmt(x.best) : "-"}</td>`
+         + `<td>${x ? fmt(x.last) : "-"}</td><td>${d ? (d.getMonth() + 1) + "/" + d.getDate() : "-"}</td></tr>`;
+  }).join("");
+  show("records");
+}
+
+// ===== みんなのせいせき =====
+let rankCourse = "1";
+let rankScope = "all";   // "all" = 学校全体、"1"~"6" = 学年
+function showRanking() { rankScope = user ? user.y : "all"; renderRanking(); show("ranking"); }
+function scopeName(s) { return s === "all" ? "学校全体" : s + "年"; }
+function renderRanking() {
+  const box = $("rankCourses"); box.innerHTML = "";
+  COURSES.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "course" + (c === "R" ? " rand" : "") + (c === rankCourse ? " sel" : "");
+    b.textContent = courseName(c);
+    b.onclick = () => { rankCourse = c; renderRanking(); };
+    box.appendChild(b);
+  });
+  const sb = $("rankScope"); sb.innerHTML = "";
+  ["all", "1", "2", "3", "4", "5", "6"].forEach(sc => {
+    const b = document.createElement("button");
+    b.textContent = scopeName(sc); if (sc === rankScope) b.className = "sel";
+    b.onclick = () => { rankScope = sc; renderRanking(); };
+    sb.appendChild(b);
+  });
+  $("rankTitle").textContent = `${scopeName(rankScope)} 「${courseName(rankCourse)}」のランキング`;
+  const list = [];
+  Object.keys(records).forEach(k => {
+    if (rankScope !== "all" && k.split("-")[0] !== rankScope) return;
+    const x = summary(records[k][rankCourse]);
+    if (x && x.best != null) list.push({ k, best: x.best, q: x.bestQ });
+  });
+  list.sort((a, b) => a.best - b.best);
+  const top = list.slice(0, 10);
+  $("rankBody").innerHTML = top.length ? top.map((x, i) => {
+    const [y, c, n] = x.k.split("-");
+    const me = user && x.k === user.key ? ' style="background:#fff6d6;font-weight:bold"' : "";
+    return `<tr${me}><td>${i + 1}</td><td>${y}年${c}組 ${n}番</td><td>${fmt(x.best)}</td><td>${x.q ?? "-"}</td></tr>`;
+  }).join("") : '<tr><td colspan="4">まだ記録がありません</td></tr>';
+}
+
+// ===== CSV =====
+const CSV_HEAD = ["年","組","番号","コース","端末ID","回数","ベスト秒","ベスト問題数","前回秒","前回日時"];
+function showCsv() { $("devIdLabel").textContent = DEVICE_ID; $("csvMsg").textContent = ""; renderExportInfo(); show("csv"); }
+// 最後に移出した日時の表示(14日以上たっていたら赤く表示)
+function renderExportInfo() {
+  let t = null; try { t = localStorage.getItem(KEY_EXP); } catch (e) {}
+  let text, old = false;
+  if (!t) { text = "最後に移出した日:まだ移出していません"; old = true; }
+  else {
+    const d = new Date(t), days = Math.floor((Date.now() - d.getTime()) / 86400000);
+    const p = v => String(v).padStart(2, "0");
+    text = `最後に移出した日:${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}(${days === 0 ? "今日" : days + "日前"})`;
+    old = days >= 14;
+  }
+  ["exportInfoCsv", "exportInfoMenu"].forEach(id => { $(id).textContent = text; $(id).classList.toggle("old", old); });
+}
+function exportCsv() {
+  const lines = [CSV_HEAD.join(",")];
+  Object.keys(records).sort().forEach(k => {
+    const [y, c, n] = k.split("-");
+    COURSES.forEach(co => {
+      const rec = records[k][co]; if (!rec || !rec.dev) return;
+      Object.keys(rec.dev).sort().forEach(dev => {
+        const x = rec.dev[dev];
+        lines.push([y, c, n, co === "R" ? "ランダム" : co, dev, x.count, x.best ?? "", x.bestQ ?? "", x.last ?? "", x.lastDate ?? ""].join(","));
+      });
+    });
+  });
+  if (lines.length === 1) { note("出力する成績がありません"); return; }
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" });
+  const d = new Date(), p = v => String(v).padStart(2, "0");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  // ファイル名:kuku_日付_時刻_段のランダム数(2桁)_全体のランダム数(2桁).csv
+  a.download = `kuku_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}_${p(settings.rand)}_${p(settings.all)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  try { localStorage.setItem(KEY_EXP, new Date().toISOString()); } catch (e) {}
+  renderExportInfo();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function importCsv() {
+  const f = $("csvFile").files[0];
+  if (!f) { $("csvMsg").textContent = "ファイルを選んでください"; return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    const text = String(rd.result).replace(/^﻿/, "");
+    const rows = text.split(/\r?\n/).filter(l => l.trim() !== "");
+    let ok = 0, ng = 0;
+    rows.forEach((line, i) => {
+      const v = line.split(",").map(s => s.trim().replace(/^"|"$/g, ""));
+      if (v[0] === "年") return;  // 見出し行(何行あっても読み飛ばす)
+      const co = v[3] === "ランダム" ? "R" : v[3];
+      if (v.length < 10 || !COURSES.includes(co) || !v[0] || !v[1] || !v[2] || !v[4]) { ng++; return; }
+      const key = `${Number(v[0])}-${Number(v[1])}-${Number(v[2])}`;
+      const dev = v[4];
+      const num = s => (s === "" ? null : Number(s));
+      const inc = { count: Number(v[5]) || 0, best: num(v[6]), bestQ: num(v[7]), last: num(v[8]), lastDate: v[9] || null };
+      const r = (records[key] = records[key] || {});
+      const rec = (r[co] = r[co] || { dev: {} });
+      const cur = rec.dev[dev];
+      // 同じ端末IDの記録は、回数が多い(=新しい)方を採用。同じCSVを再度取り込んでも重複しない
+      if (!cur || inc.count > cur.count) rec.dev[dev] = inc;
+      ok++;
+    });
+    save(KEY_REC, records);
+    $("csvMsg").textContent = `取り込み完了:${ok}件` + (ng ? `(読めなかった行:${ng}件)` : "");
+    $("csvFile").value = "";
+  };
+  rd.readAsText(f, "UTF-8");
+}
+async function clearAll() {
+  if (!(await ask("この端末の成績をすべて消します。\nよろしいですか?"))) return;
+  if (!(await ask("本当に消しますか?\n(元にもどせません)", "消す", "やめる"))) return;
+  records = {}; save(KEY_REC, records); note("消去しました");
+}
+
+// ===== カスタマイズ =====
+function showSettings() {
+  $("sRand").value = settings.rand; $("sAll").value = settings.all;
+  $("sSound").checked = settings.sound; $("sSpeak").checked = settings.speak;
+  $("sSpeakMode").value = settings.speakMode;
+  $("sAutoNext").checked = settings.autoNext;
+  $("setMsg").textContent = ""; show("settings");
+}
+function clampInt(v, min, max) { v = Math.floor(Number(v)); return isNaN(v) ? min : Math.min(max, Math.max(min, v)); }
+function saveSettings() {
+  settings = {
+    asc: 9, desc: 9,
+    rand: clampInt($("sRand").value, 1, 50), all: clampInt($("sAll").value, 1, 99),
+    sound: $("sSound").checked, speak: $("sSpeak").checked, speakMode: $("sSpeakMode").value,
+    autoNext: $("sAutoNext").checked
+  };
+  save(KEY_SET, settings); showSettings(); $("setMsg").textContent = "保存しました"; renderCourses();
+}
+function resetSettings() { settings = Object.assign({}, DEFAULT_SET); save(KEY_SET, settings); showSettings(); $("setMsg").textContent = "初期値にもどしました"; renderCourses(); }
+
+// ===== PWA(オフライン起動) =====
+// https または localhost で開いたときだけ有効(ファイルを直接開いたときは何もしない)
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+// 端末の空き容量が少なくなってもデータを消さないようブラウザに依頼
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
