@@ -114,7 +114,7 @@ window.onerror = function (msg, src, line) {
     </div>
     <button class="big" onclick="doLogin()">ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.1 (2026-12-11)</div>
+  <div class="footer">© 2026 muro | v0.2 (2026-12-11)</div>
 </div>
 
 <!-- 掛算メニュー選択画面 -->
@@ -215,7 +215,7 @@ window.onerror = function (msg, src, line) {
   <div class="bar"><h2 style="margin:0">カスタマイズ</h2><button class="sub" onclick="show('menu')">もどる</button></div>
   <div class="card">
     <h2>問題数</h2>
-    <p style="font-size:18px;margin:4px 0">1~9の段:昇順 9問・降順 9問(固定)</p>
+    <p style="font-size:18px;margin:4px 0">1~9の段:昇順 9問(×1~×9)・降順 8問(×8~×1)(固定)</p>
     <label>1~9の段:ランダム(1~50問)</label><input type="number" id="sRand" min="1" max="50">
     <label>ランダム(九九全体)(1~99問)</label><input type="number" id="sAll" min="1" max="99">
     <h2 style="margin-top:20px">答えの入力</h2>
@@ -1048,13 +1048,14 @@ var KEY_DEV = "kuku_device_id";
 var KEY_EXP = "kuku_last_export";
 var DEFAULT_SET = {
   asc: 9,
-  desc: 9,
-  rand: 7,
+  desc: 8,
+  rand: 8,
   all: 25,
   sound: true,
-  speak: false,
+  speak: true,
   speakMode: "kuku",
-  autoNext: false
+  autoNext: true,
+  ver: 2
 };
 var COURSES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "R"];
 function load(key, def) {
@@ -1148,10 +1149,16 @@ function summary(rec) {
   });
   return s;
 }
-var settings = Object.assign({}, DEFAULT_SET, load(KEY_SET, {}), {
-  asc: 9,
-  desc: 9
-}); // 昇順・降順は9問固定
+var settings = function () {
+  var saved = load(KEY_SET, {});
+  // v0.1で保存した設定:降順が1問減った分、段のランダムを1問ふやして合計問題数を保つ
+  if (saved.rand != null && !saved.ver) saved.rand = Math.min(50, saved.rand + 1);
+  return Object.assign({}, DEFAULT_SET, saved, {
+    asc: 9,
+    desc: 8,
+    ver: 2
+  }); // 昇順9問・降順8問は固定
+}();
 
 // ===== 共通 =====
 var user = null; // {y,c,n,key}
@@ -1389,11 +1396,30 @@ function makeQuestions(c) {
   } else {
     var d = Number(c);
     for (var i = 1; i <= settings.asc; i++) qs.push([d, i]);
-    for (var _i3 = 9; _i3 > 9 - settings.desc; _i3--) qs.push([d, _i3]);
+    // 降順は×8から(×9が続けて出ないように)
+    for (var _i3 = 8; _i3 > 8 - settings.desc; _i3--) qs.push([d, _i3]);
     var _pool = [];
     for (var k = 0; k < settings.rand; k++) {
       if (_pool.length === 0) _pool = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
       qs.push([d, _pool.pop()]);
+    }
+  }
+  return noRepeat(qs);
+}
+// 同じ問題が2回続かないように、続いた場合は後ろの問題と入れ替える
+function noRepeat(qs) {
+  var same = function same(x, y) {
+    return x && y && x[0] === y[0] && x[1] === y[1];
+  };
+  for (var i = 1; i < qs.length; i++) {
+    if (!same(qs[i], qs[i - 1])) continue;
+    for (var j = i + 1; j < qs.length; j++) {
+      if (!same(qs[j], qs[i - 1]) && !same(qs[i], qs[j - 1]) && !same(qs[i], qs[j + 1])) {
+        var t = qs[i];
+        qs[i] = qs[j];
+        qs[j] = t;
+        break;
+      }
     }
   }
   return qs;
@@ -1956,7 +1982,8 @@ function clampInt(v, min, max) {
 function saveSettings() {
   settings = {
     asc: 9,
-    desc: 9,
+    desc: 8,
+    ver: 2,
     rand: clampInt($("sRand").value, 1, 50),
     all: clampInt($("sAll").value, 1, 99),
     sound: $("sSound").checked,
