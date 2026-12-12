@@ -91,6 +91,18 @@
   .export-info.old { background: #ffe6e6; color: #a33; font-weight: bold; }
   .footer { text-align: center; font-size: 14px; color: #778; margin-top: 40px; }
   #errBox { display: none; position: fixed; left: 0; right: 0; bottom: 0; background: #d9534f; color: #fff; font-size: 14px; padding: 8px; z-index: 200; }
+  .pick { display: flex; flex-wrap: wrap; margin: -3px -3px 6px; }
+  .pick button { width: calc(16.666% - 6px); margin: 3px; padding: 10px 0; font-size: 20px; background: #fff; color: #223; border: 2px solid #c9d3e0; }
+  .pick.nums button { width: calc(10% - 6px); font-size: 18px; padding: 9px 0; }
+  .pick button.sel { background: #3b7ddd; color: #fff; border-color: #3b7ddd; }
+  #cornerTools { position: fixed; right: 8px; bottom: 8px; display: flex; z-index: 40; }
+  #cornerTools button { background: transparent; color: #9aa5b4; padding: 8px; margin-left: 4px; border-radius: 50%; line-height: 0; }
+  #cornerTools button:active { background: #e3e9f2; }
+  .form-grid { display: flex; flex-wrap: wrap; margin: 0 -6px; }
+  .form-grid > div { width: 25%; padding: 0 6px; }
+  .form-grid > div.wide { width: 100%; }
+  .form-grid input, .form-grid select { font: inherit; font-size: 20px; padding: 8px; width: 100%; border: 2px solid #c9d3e0; border-radius: 10px; background: #fff; }
+  #memo td, #memo th { font-size: 18px; }
 </style>
 </head>
 <body>
@@ -107,20 +119,28 @@ window.onerror = function (msg, src, line) {
 <div id="login" class="screen active">
   <h1>九九チャレンジ</h1>
   <div class="card">
-    <div class="row3">
-      <div><label>年(ねん)</label><select id="lgYear"></select></div>
-      <div><label>組(くみ)</label><select id="lgClass"></select></div>
-      <div><label>番号(ばんごう)</label><select id="lgNo"></select></div>
-    </div>
-    <button class="big" onclick="doLogin()">ログイン</button>
+    <label>年(ねん)</label><div class="pick" id="pkYear"></div>
+    <label>組(くみ)</label><div class="pick" id="pkClass"></div>
+    <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
+    <button class="big" id="btnLogin" onclick="doLogin()" disabled>ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.2 (2026-12-11)</div>
+  <div class="footer">© 2026 muro | v0.4 (2026-12-13)</div>
+</div>
+
+<!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
+<div id="cornerTools">
+  <button id="btnSelfExport" title="自分の記録を移出" aria-label="自分の記録を移出" onclick="exportMine()">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>
+  </button>
+  <button id="btnGear" title="管理者" aria-label="管理者" onclick="adminLogin()">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
 </div>
 
 <!-- 掛算メニュー選択画面 -->
 <div id="menu" class="screen">
   <div class="bar"><span class="who" id="whoMenu"></span><button class="sub" onclick="logout()">ログアウト</button></div>
-  <div class="card">
+  <div class="card student-only">
     <h2>コースをえらぼう</h2>
     <div class="courses" id="courseList"></div>
     <div class="info" id="courseInfo"></div>
@@ -128,7 +148,7 @@ window.onerror = function (msg, src, line) {
   </div>
   <div class="export-info admin-only" id="exportInfoMenu"></div>
   <div class="menu-grid">
-    <button class="sub" onclick="showRecords()">わたしのせいせき</button>
+    <button class="sub student-only" onclick="showRecords()">わたしのせいせき</button>
     <button class="sub" onclick="showRanking()">みんなのせいせき</button>
     <button class="sub admin-only" onclick="showCsv()">成績の移入/移出</button>
     <button class="sub admin-only" onclick="showSettings()">カスタマイズ</button>
@@ -194,8 +214,13 @@ window.onerror = function (msg, src, line) {
   <div class="card">
     <h2>移出(CSV出力)</h2>
     <div class="export-info" id="exportInfoCsv"></div>
-    <p>この端末に保存されている全員の成績をCSVファイルに出力します。<br>この端末のID:<b id="devIdLabel"></b></p>
+    <p>この端末に保存されている全員の成績をCSVファイルに出力します。<br>この端末のID:<b id="devIdLabel" style="font-family:Menlo,Consolas,monospace;letter-spacing:1px"></b></p>
     <button onclick="exportCsv()">CSVを出力</button>
+  </div>
+  <div class="card">
+    <h2>画面に表示(ファイルを保存できない端末用)</h2>
+    <p>古いiPadなどCSVを保存できない端末では、この端末で記録した成績を画面に表示します。別の端末の「手で入力して取り込む」で入力してください。</p>
+    <button onclick="showMemo()">成績を画面に表示</button>
   </div>
   <div class="card">
     <h2>移入(CSV読込)</h2>
@@ -205,8 +230,49 @@ window.onerror = function (msg, src, line) {
     <div class="info" id="csvMsg"></div>
   </div>
   <div class="card">
+    <h2>手で入力して取り込む</h2>
+    <p>別の端末の「成績を画面に表示」を見ながら、1行ずつ入力します。同じ内容を2回入力しても、回数は重複しません。</p>
+    <div class="form-grid">
+      <div class="wide"><label>端末ID</label><input type="text" id="mDev" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      <div><label>年</label><input type="number" id="mY" min="1" max="6"></div>
+      <div><label>組</label><input type="number" id="mC" min="1" max="9"></div>
+      <div><label>番号</label><input type="number" id="mN" min="1" max="50"></div>
+      <div><label>コース</label><select id="mCo"></select></div>
+      <div><label>回数</label><input type="number" id="mCount" min="1"></div>
+      <div><label>ベスト(秒)</label><input type="number" id="mBest" min="0" step="0.1"></div>
+      <div><label>問題数</label><input type="number" id="mQ" min="1" max="99"></div>
+    </div>
+    <button style="margin-top:12px" onclick="manualAdd()">追加する</button>
+    <div class="info" id="manualMsg"></div>
+  </div>
+  <div class="card">
+    <h2>テキストを貼り付けて取り込む</h2>
+    <p>「成績を画面に表示」のCSVテキストをコピーできた場合は、ここに貼り付けて取り込めます。</p>
+    <textarea id="pasteText" rows="5" style="width:100%;font-size:14px;padding:8px;border:2px solid #c9d3e0;border-radius:10px"></textarea>
+    <button style="margin-top:10px" onclick="importPaste()">貼り付けた内容を取り込む</button>
+    <div class="info" id="pasteMsg"></div>
+  </div>
+  <div class="card">
     <h2>全データ消去</h2>
     <button class="warn" onclick="clearAll()">この端末の成績をすべて消す</button>
+  </div>
+</div>
+
+<!-- 成績の画面表示(ファイルを保存できない端末用) -->
+<div id="memo" class="screen">
+  <div class="bar"><h2 style="margin:0" id="memoTitle">成績の表示</h2><button class="sub" onclick="show(memoBack)">もどる</button></div>
+  <div class="card">
+    <div style="font-size:20px">端末ID:<b id="memoDev" style="font-family:Menlo,Consolas,monospace;letter-spacing:2px"></b></div>
+    <p class="info" style="text-align:left">別の端末の「手で入力して取り込む」で、端末IDと各行を入力してください。</p>
+    <table>
+      <thead><tr><th>年</th><th>組</th><th>番号</th><th>コース</th><th>回数</th><th>ベスト(秒)</th><th>問題数</th></tr></thead>
+      <tbody id="memoBody"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>CSVテキスト</h2>
+    <p>コピーできる場合は、全部を選んでコピーし、メールなどで送ってください。</p>
+    <textarea id="memoText" rows="8" readonly style="width:100%;font-size:13px;padding:8px;border:2px solid #c9d3e0;border-radius:10px"></textarea>
   </div>
 </div>
 
@@ -218,6 +284,8 @@ window.onerror = function (msg, src, line) {
     <p style="font-size:18px;margin:4px 0">1~9の段:昇順 9問(×1~×9)・降順 8問(×8~×1)(固定)</p>
     <label>1~9の段:ランダム(1~50問)</label><input type="number" id="sRand" min="1" max="50">
     <label>ランダム(九九全体)(1~99問)</label><input type="number" id="sAll" min="1" max="99">
+    <h2 style="margin-top:20px">ログイン</h2>
+    <label>1クラスの人数(番号の上限)(1~50)</label><input type="number" id="sMaxNo" min="1" max="50">
     <h2 style="margin-top:20px">答えの入力</h2>
     <label class="chk"><input type="checkbox" id="sAutoNext"> 自動で判定する(答えの桁数まで入力したら「つぎへ」を押さなくても判定)</label>
     <h2 style="margin-top:20px">音</h2>
@@ -1051,6 +1119,7 @@ var DEFAULT_SET = {
   desc: 8,
   rand: 8,
   all: 25,
+  maxNo: 35,
   sound: true,
   speak: true,
   speakMode: "kuku",
@@ -1101,17 +1170,20 @@ function note(msg) {
 }
 var records = load(KEY_REC, {});
 // 端末ID(初回に自動作成)
+// 端末IDは見まちがえやすい文字をそろえる(O→0、I・L→1)。手入力でまちがえても同じ端末として扱う
+function normId(s) {
+  return String(s).trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
+}
 var DEVICE_ID = null;
 try {
   DEVICE_ID = localStorage.getItem(KEY_DEV);
 } catch (e) {}
-if (!DEVICE_ID) {
-  DEVICE_ID = "D" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
-  try {
-    localStorage.setItem(KEY_DEV, DEVICE_ID);
-  } catch (e) {}
-}
-// 旧形式(端末IDなし)のデータをこの端末の記録として変換
+if (!DEVICE_ID) DEVICE_ID = "D" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+DEVICE_ID = normId(DEVICE_ID);
+try {
+  localStorage.setItem(KEY_DEV, DEVICE_ID);
+} catch (e) {}
+// 旧形式のデータを変換(端末IDなし → この端末の記録、端末IDの文字をそろえる)
 (function migrate() {
   var changed = false;
   Object.values(records).forEach(function (u) {
@@ -1122,6 +1194,14 @@ if (!DEVICE_ID) {
         };
         changed = true;
       }
+      var dev = u[c].dev,
+        nd = {};
+      Object.keys(dev).forEach(function (k) {
+        var nk = normId(k);
+        if (nk !== k) changed = true;
+        if (!nd[nk] || dev[k].count > nd[nk].count) nd[nk] = dev[k];
+      });
+      u[c].dev = nd;
     });
   });
   if (changed) save(KEY_REC, records);
@@ -1171,6 +1251,11 @@ function show(id) {
     return s.classList.remove("active");
   });
   $(id).classList.add("active");
+  // すみのアイコンはログイン画面とメニュー画面だけに表示
+  var corner = id === "login" || id === "menu";
+  $("cornerTools").style.display = corner ? "" : "none";
+  $("btnSelfExport").style.display = corner && user && !user.admin ? "" : "none";
+  $("btnGear").style.display = corner && !(user && user.admin) ? "" : "none";
 }
 function courseName(c) {
   return c === "R" ? "ランダム" : c + "の段";
@@ -1180,9 +1265,6 @@ function fmt(sec) {
 }
 function userLabel(u) {
   return "".concat(u.y, "\u5E74").concat(u.c, "\u7D44 ").concat(u.n, "\u756A");
-}
-function fillSelect(el, max) {
-  for (var i = 1; i <= max; i++) el.add(new Option(i, i));
 }
 function shuffle(a) {
   for (var i = a.length - 1; i > 0; i--) {
@@ -1195,9 +1277,39 @@ function shuffle(a) {
 }
 
 // ===== ログイン =====
-fillSelect($("lgYear"), 6);
-fillSelect($("lgClass"), 3);
-fillSelect($("lgNo"), 35);
+// 年・組・番号はボタンで選ぶ(ドロップダウンのスクロールをなくす)
+var pick = {
+  y: null,
+  c: null,
+  n: null
+};
+function buildPicker(id, max, key) {
+  var box = $(id);
+  box.innerHTML = "";
+  var _loop = function _loop() {
+    var v = String(i),
+      b = document.createElement("button");
+    b.textContent = v;
+    if (pick[key] === v) b.className = "sel";
+    b.onclick = function () {
+      pick[key] = v;
+      renderLogin();
+    };
+    box.appendChild(b);
+  };
+  for (var i = 1; i <= max; i++) {
+    _loop();
+  }
+}
+function renderLogin() {
+  if (pick.n && Number(pick.n) > settings.maxNo) pick.n = null;
+  buildPicker("pkYear", 6, "y");
+  buildPicker("pkClass", 3, "c");
+  buildPicker("pkNo", settings.maxNo, "n");
+  var ok = pick.y && pick.c && pick.n;
+  $("btnLogin").disabled = !ok;
+  $("btnLogin").textContent = ok ? "".concat(pick.y, "\u5E74").concat(pick.c, "\u7D44 ").concat(pick.n, "\u756A \u3067\u30ED\u30B0\u30A4\u30F3") : "ログイン";
+}
 // 管理者の暗証番号(SHA-256のハッシュ値で保持。暗証番号そのものはコードに書かない)
 var ADMIN_PW_HASH = "420c4676fdc77f06ad455ff8c8a18d8c0398f1c76c76f4ea5c1b981a39daae74";
 function sha256(str) {
@@ -1296,68 +1408,97 @@ function doLogin() {
 }
 function _doLogin() {
   _doLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee() {
-    var y, c, n, admin, pw;
+    var y, c, n;
     return _regenerator().w(function (_context) {
       while (1) switch (_context.n) {
         case 0:
-          y = $("lgYear").value, c = $("lgClass").value, n = $("lgNo").value;
-          _context.n = 1;
-          return ask("".concat(y, "\u5E74").concat(c, "\u7D44 ").concat(n, "\u756A \u3067\u3044\u3044\u3067\u3059\u304B?"));
+          y = pick.y, c = pick.c, n = pick.n;
+          if (!(!y || !c || !n)) {
+            _context.n = 1;
+            break;
+          }
+          return _context.a(2);
         case 1:
-          if (_context.v) {
-            _context.n = 2;
-            break;
-          }
-          return _context.a(2);
+          _context.n = 2;
+          return ask("".concat(y, "\u5E74").concat(c, "\u7D44 ").concat(n, "\u756A \u3067\u3044\u3044\u3067\u3059\u304B?"));
         case 2:
-          admin = y === "6" && c === "3" && n === "35";
-          if (!admin) {
-            _context.n = 6;
+          if (_context.v) {
+            _context.n = 3;
             break;
           }
-          _context.n = 3;
-          return askPassword();
+          return _context.a(2);
         case 3:
-          pw = _context.v;
-          if (!(pw === null)) {
-            _context.n = 4;
-            break;
-          }
-          return _context.a(2);
-        case 4:
-          if (!(sha256(pw) !== ADMIN_PW_HASH)) {
-            _context.n = 6;
-            break;
-          }
-          _context.n = 5;
-          return note("暗証番号がちがいます");
-        case 5:
-          return _context.a(2);
-        case 6:
           user = {
             y: y,
             c: c,
             n: n,
             key: "".concat(y, "-").concat(c, "-").concat(n),
-            admin: admin
+            admin: false
           };
-          $("whoMenu").textContent = userLabel(user) + (user.admin ? "(管理者)" : "");
-          document.querySelectorAll(".admin-only").forEach(function (el) {
-            return el.style.display = user.admin ? "" : "none";
-          });
-          course = null;
-          renderCourses();
-          renderExportInfo();
-          show("menu");
-        case 7:
+          enterMenu();
+        case 4:
           return _context.a(2);
       }
     }, _callee);
   }));
   return _doLogin.apply(this, arguments);
+} // 歯車マーク:暗証番号を入れると管理者になる
+function adminLogin() {
+  return _adminLogin.apply(this, arguments);
+}
+function _adminLogin() {
+  _adminLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2() {
+    var pw;
+    return _regenerator().w(function (_context2) {
+      while (1) switch (_context2.n) {
+        case 0:
+          _context2.n = 1;
+          return askPassword();
+        case 1:
+          pw = _context2.v;
+          if (!(pw === null)) {
+            _context2.n = 2;
+            break;
+          }
+          return _context2.a(2);
+        case 2:
+          if (!(sha256(pw) !== ADMIN_PW_HASH)) {
+            _context2.n = 4;
+            break;
+          }
+          _context2.n = 3;
+          return note("暗証番号がちがいます");
+        case 3:
+          return _context2.a(2);
+        case 4:
+          user = {
+            admin: true
+          };
+          enterMenu();
+        case 5:
+          return _context2.a(2);
+      }
+    }, _callee2);
+  }));
+  return _adminLogin.apply(this, arguments);
+}
+function enterMenu() {
+  $("whoMenu").textContent = user.admin ? "管理者" : userLabel(user);
+  document.querySelectorAll(".admin-only").forEach(function (el) {
+    return el.style.display = user.admin ? "" : "none";
+  });
+  document.querySelectorAll(".student-only").forEach(function (el) {
+    return el.style.display = user.admin ? "none" : "";
+  });
+  course = null;
+  renderCourses();
+  renderExportInfo();
+  show("menu");
 }
 function logout() {
   user = null;
+  pick.n = null; // 次の人のために番号だけ選び直し(年・組はそのまま)
+  renderLogin();
   show("login");
 }
 
@@ -1637,13 +1778,13 @@ function quitQuiz() {
   return _quitQuiz.apply(this, arguments);
 }
 function _quitQuiz() {
-  _quitQuiz = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2() {
+  _quitQuiz = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
     var pausedAt;
-    return _regenerator().w(function (_context2) {
-      while (1) switch (_context2.n) {
+    return _regenerator().w(function (_context3) {
+      while (1) switch (_context3.n) {
         case 0:
           if (!cdTimer) {
-            _context2.n = 1;
+            _context3.n = 1;
             break;
           }
           // カウントダウン中はそのままやめる
@@ -1651,35 +1792,35 @@ function _quitQuiz() {
           cdTimer = null;
           $("countdown").classList.remove("open");
           show("menu");
-          return _context2.a(2);
+          return _context3.a(2);
         case 1:
           if (playing) {
-            _context2.n = 2;
+            _context3.n = 2;
             break;
           }
-          return _context2.a(2);
+          return _context3.a(2);
         case 2:
           playing = false; // 確認中は入力を止める
           pausedAt = Date.now();
-          _context2.n = 3;
+          _context3.n = 3;
           return ask("やめますか?\n(記録はのこりません)", "やめる", "つづける");
         case 3:
-          if (!_context2.v) {
-            _context2.n = 4;
+          if (!_context3.v) {
+            _context3.n = 4;
             break;
           }
           clearInterval(timer);
           stopSpeak();
           show("menu");
-          _context2.n = 5;
+          _context3.n = 5;
           break;
         case 4:
           startTime += Date.now() - pausedAt; // 確認していた時間はタイムに入れない
           playing = true;
         case 5:
-          return _context2.a(2);
+          return _context3.a(2);
       }
-    }, _callee2);
+    }, _callee3);
   }));
   return _quitQuiz.apply(this, arguments);
 }
@@ -1741,7 +1882,7 @@ function showRecords() {
 var rankCourse = "1";
 var rankScope = "all"; // "all" = 学校全体、"1"~"6" = 学年
 function showRanking() {
-  rankScope = user ? user.y : "all";
+  rankScope = user && user.y ? user.y : "all";
   renderRanking();
   show("ranking");
 }
@@ -1835,9 +1976,10 @@ function renderExportInfo() {
     $(id).classList.toggle("old", old);
   });
 }
-function exportCsv() {
+function csvLines(onlyKey) {
   var lines = [CSV_HEAD.join(",")];
   Object.keys(records).sort().forEach(function (k) {
+    if (onlyKey && k !== onlyKey) return;
     var _k$split = k.split("-"),
       _k$split2 = _slicedToArray(_k$split, 3),
       y = _k$split2[0],
@@ -1852,11 +1994,10 @@ function exportCsv() {
       });
     });
   });
-  if (lines.length === 1) {
-    note("出力する成績がありません");
-    return;
-  }
-  var blob = new Blob(["﻿" + lines.join("\r\n")], {
+  return lines;
+}
+function downloadCsv(lines, prefix) {
+  var blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
     type: "text/csv"
   });
   var d = new Date(),
@@ -1865,18 +2006,80 @@ function exportCsv() {
     };
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  // ファイル名:kuku_日付_時刻_段のランダム数(2桁)_全体のランダム数(2桁).csv
-  a.download = "kuku_".concat(d.getFullYear()).concat(p(d.getMonth() + 1)).concat(p(d.getDate()), "_").concat(p(d.getHours())).concat(p(d.getMinutes()), "_").concat(p(settings.rand), "_").concat(p(settings.all), ".csv");
+  // ファイル名:kuku_(本人の年-組-番号_)日付_時刻_段のランダム数(2桁)_全体のランダム数(2桁).csv
+  a.download = "kuku_".concat(prefix).concat(d.getFullYear()).concat(p(d.getMonth() + 1)).concat(p(d.getDate()), "_").concat(p(d.getHours())).concat(p(d.getMinutes()), "_").concat(p(settings.rand), "_").concat(p(settings.all), ".csv");
   document.body.appendChild(a);
   a.click();
   a.remove();
+  setTimeout(function () {
+    return URL.revokeObjectURL(a.href);
+  }, 1000);
+}
+// 成績を画面に表示(ファイルを保存できない端末用)。この端末で記録した分だけを表示
+var memoBack = "csv";
+function showMemo(onlyKey) {
+  memoBack = onlyKey ? "menu" : "csv";
+  $("memoTitle").textContent = onlyKey ? "わたしの記録(移出用)" : "この端末の成績(移出用)";
+  $("memoDev").textContent = DEVICE_ID;
+  var rows = [],
+    lines = [CSV_HEAD.join(",")];
+  Object.keys(records).sort(function (a, b) {
+    var pa = a.split("-").map(Number),
+      pb = b.split("-").map(Number);
+    return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2];
+  }).forEach(function (k) {
+    if (onlyKey && k !== onlyKey) return;
+    var _k$split3 = k.split("-"),
+      _k$split4 = _slicedToArray(_k$split3, 3),
+      y = _k$split4[0],
+      c = _k$split4[1],
+      n = _k$split4[2];
+    COURSES.forEach(function (co) {
+      var x = records[k][co] && records[k][co].dev && records[k][co].dev[DEVICE_ID];
+      if (!x) return;
+      rows.push("<tr><td>".concat(y, "</td><td>").concat(c, "</td><td>").concat(n, "</td><td>").concat(courseName(co), "</td><td>").concat(x.count, "</td><td>").concat(x.best != null ? x.best.toFixed(1) : "-", "</td><td>").concat(nz(x.bestQ), "</td></tr>"));
+      lines.push([y, c, n, co === "R" ? "ランダム" : co, DEVICE_ID, x.count, nz(x.best), nz(x.bestQ), nz(x.last), nz(x.lastDate)].join(","));
+    });
+  });
+  $("memoBody").innerHTML = rows.length ? rows.join("") : '<tr><td colspan="7">この端末で記録した成績はありません</td></tr>';
+  $("memoText").value = lines.join("\n");
+  show("memo");
+}
+// ファイル保存に対応しているか(古いiPadは非対応)
+var canDownload = "download" in document.createElement("a");
+
+// 管理者:全員分を移出
+function exportCsv() {
+  if (!canDownload) {
+    note("この端末はファイルを保存できないため、画面に表示します").then(function () {
+      return showMemo();
+    });
+    return;
+  }
+  var lines = csvLines(null);
+  if (lines.length === 1) {
+    note("出力する成績がありません");
+    return;
+  }
+  downloadCsv(lines, "");
   try {
     localStorage.setItem(KEY_EXP, new Date().toISOString());
   } catch (e) {}
   renderExportInfo();
-  setTimeout(function () {
-    return URL.revokeObjectURL(a.href);
-  }, 1000);
+}
+// 児童:自分の記録だけを移出(管理者がそのまま移入できる形式)
+function exportMine() {
+  if (!user || user.admin) return;
+  var lines = csvLines(user.key);
+  if (lines.length === 1) {
+    note("まだ記録がありません");
+    return;
+  }
+  if (!canDownload) {
+    showMemo(user.key);
+    return;
+  }
+  downloadCsv(lines, user.key + "_");
 }
 function importCsv() {
   var f = $("csvFile").files[0];
@@ -1886,7 +2089,30 @@ function importCsv() {
   }
   var rd = new FileReader();
   rd.onload = function () {
-    var text = String(rd.result).replace(/^﻿/, "");
+    var res = importText(String(rd.result));
+    $("csvMsg").textContent = "\u53D6\u308A\u8FBC\u307F\u5B8C\u4E86:".concat(res.ok, "\u4EF6") + (res.ng ? "(\u8AAD\u3081\u306A\u304B\u3063\u305F\u884C:".concat(res.ng, "\u4EF6)") : "");
+    $("csvFile").value = "";
+  };
+  rd.readAsText(f, "UTF-8");
+}
+// 1件の記録を取り込む(同じ端末IDは回数が多い方を採用するので、重複しない)
+function mergeRecord(key, co, dev, inc) {
+  dev = normId(dev);
+  var r = records[key] = records[key] || {};
+  var rec = r[co] = r[co] || {
+    dev: {}
+  };
+  var cur = rec.dev[dev];
+  if (!cur || inc.count > cur.count) {
+    rec.dev[dev] = inc;
+    return true;
+  }
+  return false;
+}
+// CSVテキストを取り込む(ファイル・貼り付け共通)
+function importText(text) {
+  text = text.replace(/^\uFEFF/, "");
+  {
     var rows = text.split(/\r?\n/).filter(function (l) {
       return l.trim() !== "";
     });
@@ -1914,60 +2140,101 @@ function importCsv() {
         last: num(v[8]),
         lastDate: v[9] || null
       };
-      var r = records[key] = records[key] || {};
-      var rec = r[co] = r[co] || {
-        dev: {}
-      };
-      var cur = rec.dev[dev];
-      // 同じ端末IDの記録は、回数が多い(=新しい)方を採用。同じCSVを再度取り込んでも重複しない
-      if (!cur || inc.count > cur.count) rec.dev[dev] = inc;
+      mergeRecord(key, co, dev, inc);
       ok++;
     });
     save(KEY_REC, records);
-    $("csvMsg").textContent = "\u53D6\u308A\u8FBC\u307F\u5B8C\u4E86:".concat(ok, "\u4EF6") + (ng ? "(\u8AAD\u3081\u306A\u304B\u3063\u305F\u884C:".concat(ng, "\u4EF6)") : "");
-    $("csvFile").value = "";
-  };
-  rd.readAsText(f, "UTF-8");
+    return {
+      ok: ok,
+      ng: ng
+    };
+  }
+}
+function importPaste() {
+  var t = $("pasteText").value;
+  if (!t.trim()) {
+    $("pasteMsg").textContent = "テキストを貼り付けてください";
+    return;
+  }
+  var res = importText(t);
+  $("pasteMsg").textContent = "\u53D6\u308A\u8FBC\u307F\u5B8C\u4E86:".concat(res.ok, "\u4EF6") + (res.ng ? "(\u8AAD\u3081\u306A\u304B\u3063\u305F\u884C:".concat(res.ng, "\u4EF6)") : "");
+  if (res.ok) $("pasteText").value = "";
+}
+// 手入力で1件取り込む
+(function () {
+  var sel = $("mCo");
+  COURSES.forEach(function (c) {
+    return sel.appendChild(new Option(courseName(c), c));
+  });
+})();
+function manualAdd() {
+  var dev = normId($("mDev").value);
+  var y = clampInt($("mY").value, 0, 6),
+    c = clampInt($("mC").value, 0, 9),
+    n = clampInt($("mN").value, 0, 50);
+  var co = $("mCo").value,
+    count = clampInt($("mCount").value, 0, 99999);
+  var best = Number($("mBest").value),
+    q = clampInt($("mQ").value, 0, 99);
+  if (!dev || !y || !c || !n || !count || !(best > 0) || !q) {
+    $("manualMsg").textContent = "すべての欄を入力してください";
+    return;
+  }
+  var key = "".concat(y, "-").concat(c, "-").concat(n);
+  var added = mergeRecord(key, co, dev, {
+    count: count,
+    best: Math.round(best * 10) / 10,
+    bestQ: q,
+    last: null,
+    lastDate: null
+  });
+  save(KEY_REC, records);
+  $("manualMsg").textContent = added ? "\u8FFD\u52A0\u3057\u307E\u3057\u305F:".concat(y, "\u5E74").concat(c, "\u7D44 ").concat(n, "\u756A ").concat(courseName(co), " ").concat(count, "\u56DE ").concat(best, "\u79D2") : "すでに同じか新しい記録があるため、変更しませんでした";
+  // 次の入力のため、端末IDと年・組は残す
+  ["mN", "mCount", "mBest"].forEach(function (id) {
+    return $(id).value = "";
+  });
 }
 function clearAll() {
   return _clearAll.apply(this, arguments);
 }
 function _clearAll() {
-  _clearAll = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
-    return _regenerator().w(function (_context3) {
-      while (1) switch (_context3.n) {
+  _clearAll = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
+    return _regenerator().w(function (_context4) {
+      while (1) switch (_context4.n) {
         case 0:
-          _context3.n = 1;
+          _context4.n = 1;
           return ask("この端末の成績をすべて消します。\nよろしいですか?");
         case 1:
-          if (_context3.v) {
-            _context3.n = 2;
+          if (_context4.v) {
+            _context4.n = 2;
             break;
           }
-          return _context3.a(2);
+          return _context4.a(2);
         case 2:
-          _context3.n = 3;
+          _context4.n = 3;
           return ask("本当に消しますか?\n(元にもどせません)", "消す", "やめる");
         case 3:
-          if (_context3.v) {
-            _context3.n = 4;
+          if (_context4.v) {
+            _context4.n = 4;
             break;
           }
-          return _context3.a(2);
+          return _context4.a(2);
         case 4:
           records = {};
           save(KEY_REC, records);
           note("消去しました");
         case 5:
-          return _context3.a(2);
+          return _context4.a(2);
       }
-    }, _callee3);
+    }, _callee4);
   }));
   return _clearAll.apply(this, arguments);
 } // ===== カスタマイズ =====
 function showSettings() {
   $("sRand").value = settings.rand;
   $("sAll").value = settings.all;
+  $("sMaxNo").value = settings.maxNo;
   $("sSound").checked = settings.sound;
   $("sSpeak").checked = settings.speak;
   $("sSpeakMode").value = settings.speakMode;
@@ -1986,6 +2253,7 @@ function saveSettings() {
     ver: 2,
     rand: clampInt($("sRand").value, 1, 50),
     all: clampInt($("sAll").value, 1, 99),
+    maxNo: clampInt($("sMaxNo").value, 1, 50),
     sound: $("sSound").checked,
     speak: $("sSpeak").checked,
     speakMode: $("sSpeakMode").value,
@@ -1995,6 +2263,7 @@ function saveSettings() {
   showSettings();
   $("setMsg").textContent = "保存しました";
   renderCourses();
+  renderLogin();
 }
 function resetSettings() {
   settings = Object.assign({}, DEFAULT_SET);
@@ -2002,7 +2271,12 @@ function resetSettings() {
   showSettings();
   $("setMsg").textContent = "初期値にもどしました";
   renderCourses();
+  renderLogin();
 }
+
+// ===== 起動時 =====
+renderLogin();
+show("login");
 
 // ===== PWA(オフライン起動) =====
 // https または localhost で開いたときだけ有効(ファイルを直接開いたときは何もしない)
