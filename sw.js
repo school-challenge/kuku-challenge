@@ -1,6 +1,6 @@
 // 九九チャレンジ サービスワーカー
 // アプリを更新したら、下の VERSION の数字を1つ上げてください。
-const VERSION = "8";
+const VERSION = "9";
 const CACHE = "kuku-cache-v" + VERSION;
 const FILES = [
   "./",
