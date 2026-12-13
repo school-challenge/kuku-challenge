@@ -133,6 +133,14 @@
   #weakFilter .scope { margin-bottom: 4px; }
   #btnLogin.dim { background: #9db8e6; }
   .pick.need { outline: 3px solid #d9534f; outline-offset: 2px; border-radius: 8px; animation: shake .3s; }
+  .scope.nums button { min-width: 44px; }
+  .scope.nums button.lv1, .nlegend .lv1 { background: #fde3e0; }
+  .scope.nums button.lv2, .nlegend .lv2 { background: #f5a9a0; }
+  .scope.nums button.lv3, .nlegend .lv3 { background: #d9534f; color: #fff; }
+  .scope.nums button.lvn, .nlegend .lvn { border-style: dashed; color: #9aa5b4; background: #f7f9fb; }
+  .scope.nums button.nsel { outline: 3px solid #2fa66a; outline-offset: 1px; }
+  .nlegend { font-size: 13px; color: #556; margin: 2px 0 8px; }
+  .nlegend span { display: inline-block; padding: 1px 8px; margin: 2px 3px; border-radius: 6px; border: 1px solid #c9d3e0; background: #fff; }
 </style>
 </head>
 <body>
@@ -154,7 +162,7 @@ window.onerror = function (msg, src, line) {
     <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
     <button class="big" id="btnLogin" onclick="doLogin()">ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.17 (2026-12-13)</div>
+  <div class="footer">© 2026 muro | v0.18 (2026-12-13)</div>
 </div>
 
 <!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
@@ -1288,9 +1296,46 @@ try {
   if (changed) save(KEY_REC, records);
 })();
 // 1問ごとの記録・連続日数など(この端末だけに保存。CSVには含めない)
-// stats = { "年-組-番号": { q: { "3x7": {n, miss, skip, t} }, lastDay, streak, lastMiss: { コース: まちがい数 } } }
+// stats = { "年-組-番号": { qd: { 端末ID: { "3x7": {n, miss, skip, t(ミリ秒)} } }, lastDay, streak, lastMiss: { コース: まちがい数 } } }
+// 1問ごとの記録は端末IDごとに持つので、CSVで何度取り込んでも重複しない
 var KEY_ST = "kuku_stats_v1";
 var stats = load(KEY_ST, {});
+(function () {
+  // 旧形式(端末IDなし)の1問ごとの記録を、この端末の記録に変換
+  var changed = false;
+  Object.keys(stats).forEach(function (k) {
+    var st = stats[k];
+    if (st.q && !st.qd) {
+      st.qd = _defineProperty({}, DEVICE_ID, st.q);
+      delete st.q;
+      changed = true;
+    }
+    if (!st.qd) st.qd = {};
+  });
+  if (changed) save(KEY_ST, stats);
+})();
+// 1人分の1問ごとの記録を全端末分合算
+function qOf(k) {
+  var out = {},
+    st = stats[k];
+  if (!st || !st.qd) return out;
+  Object.keys(st.qd).forEach(function (dev) {
+    var m = st.qd[dev];
+    Object.keys(m).forEach(function (id) {
+      var a = out[id] = out[id] || {
+        n: 0,
+        miss: 0,
+        skip: 0,
+        t: 0
+      };
+      a.n += m[id].n;
+      a.miss += m[id].miss;
+      a.skip += m[id].skip;
+      a.t += m[id].t;
+    });
+  });
+  return out;
+}
 function dayStr(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
@@ -2053,13 +2098,15 @@ function finishQuiz() {
   save(KEY_REC, records);
   // 1問ごとの記録・連続日数
   var st = stats[user.key] = stats[user.key] || {
-    q: {},
+    qd: {},
     lastDay: null,
     streak: 0,
     lastMiss: {}
   };
+  st.qd = st.qd || {};
+  var mine = st.qd[DEVICE_ID] = st.qd[DEVICE_ID] || {};
   runQ.forEach(function (x) {
-    var q = st.q[x.a + "x" + x.b] = st.q[x.a + "x" + x.b] || {
+    var q = mine[x.a + "x" + x.b] = mine[x.a + "x" + x.b] || {
       n: 0,
       miss: 0,
       skip: 0,
@@ -2338,6 +2385,7 @@ function showRecords() {
 // ===== にがてチェック(九九の表) =====
 var weakY = "all",
   weakC = "all",
+  weakN = "all",
   weakSel = null;
 function showWeak() {
   weakSel = null;
@@ -2353,7 +2401,7 @@ function weakKeys() {
   if (!user.admin) return [user.key];
   return Object.keys(stats).filter(function (k) {
     var p = k.split("-");
-    return (weakY === "all" || p[0] === weakY) && (weakC === "all" || p[1] === weakC);
+    return (weakY === "all" || p[0] === weakY) && (weakC === "all" || p[1] === weakC) && (weakN === "all" || p[2] === weakN);
   });
 }
 function renderWeak() {
@@ -2383,19 +2431,58 @@ function renderWeak() {
     for (var _i4 = 1; _i4 <= settings.maxClass; _i4++) cs.push(String(_i4));
     mk(ys, weakY, "年", function (v) {
       weakY = v;
+      weakN = "all";
     });
     mk(cs, weakC, "組", function (v) {
       weakC = v;
+      weakN = "all";
     });
+    // 年・組を選んだら、番号(個人)も選べる。ボタンの色は赤いマスの数
+    if (weakY !== "all" && weakC !== "all") {
+      var row = document.createElement("div");
+      row.className = "scope nums";
+      var ab = document.createElement("button");
+      ab.textContent = "すべて";
+      if (weakN === "all") ab.className = "sel";
+      ab.onclick = function () {
+        weakN = "all";
+        weakSel = null;
+        renderWeak();
+      };
+      row.appendChild(ab);
+      var _loop2 = function _loop2() {
+        var v = String(_i5),
+          k = "".concat(weakY, "-").concat(weakC, "-").concat(v),
+          rc = redCount(k);
+        var b = document.createElement("button");
+        b.textContent = v;
+        b.className = (rc == null ? "lvn" : rc === 0 ? "lv0" : rc <= 2 ? "lv1" : rc <= 5 ? "lv2" : "lv3") + (weakN === v ? " nsel" : "");
+        b.title = rc == null ? "データなし" : "\u8D64\u3044\u30DE\u30B9 ".concat(rc, "\u3053");
+        b.onclick = function () {
+          weakN = v;
+          weakSel = null;
+          renderWeak();
+        };
+        row.appendChild(b);
+      };
+      for (var _i5 = 1; _i5 <= settings.maxNo; _i5++) {
+        _loop2();
+      }
+      f.appendChild(row);
+      var lg = document.createElement("div");
+      lg.className = "nlegend";
+      lg.innerHTML = '番号の色(赤いマスの数):<span class="lv0">0</span><span class="lv1">1~2</span><span class="lv2">3~5</span><span class="lv3">6~</span><span class="lvn">データなし</span>';
+      f.appendChild(lg);
+    }
   }
   var keys = weakKeys();
-  $("weakWho").textContent = user.admin ? "\u305F\u3044\u3057\u3087\u3046:".concat(keys.length, "\u306B\u3093(\u3053\u306E\u7AEF\u672B\u306E\u8A18\u9332)") : "";
+  $("weakWho").textContent = !user.admin ? "" : weakN !== "all" ? "".concat(weakY, "\u5E74").concat(weakC, "\u7D44 ").concat(weakN, "\u756A \u306E\u8A18\u9332") + (keys.length ? "" : "(データなし)") : "\u305F\u3044\u3057\u3087\u3046:".concat(keys.length, "\u306B\u3093(\u3053\u306E\u7AEF\u672B\u3067\u8A18\u9332\u30FB\u79FB\u5165\u3057\u305F\u5206)");
   // 集計
   var agg = {};
   var okN = 0,
     okT = 0;
   keys.forEach(function (k) {
-    var q = stats[k] && stats[k].q || {};
+    var q = qOf(k);
     Object.keys(q).forEach(function (id) {
       var a = agg[id] = agg[id] || {
         n: 0,
@@ -2450,6 +2537,20 @@ function renderWeak() {
   } else {
     $("weakDetail").textContent = "ますを おすと くわしく みられるよ";
   }
+}
+
+// 1人の「赤いマス(まちがいが多い問題)」の数。データがなければ null
+function redCount(k) {
+  var q = qOf(k),
+    ids = Object.keys(q);
+  if (!ids.length) return null;
+  var c = 0;
+  ids.forEach(function (id) {
+    var a = q[id],
+      tot = a.n + a.skip + a.miss;
+    if (tot && (a.miss + a.skip) / tot * 100 >= settings.errPct) c++;
+  });
+  return c;
 }
 
 // ===== みんなのせいせき =====
@@ -2568,6 +2669,24 @@ function csvLines(onlyKey) {
       });
     });
   });
+  // にがてデータ(1問ごとの記録)。コース欄が「Q3x7」の行。
+  // 列の意味:年,組,番号,Q問題,端末ID,正解数,まちがい数,スキップ数,合計秒(正解までの時間),(空)
+  Object.keys(stats).sort().forEach(function (k) {
+    if (onlyKey && k !== onlyKey) return;
+    if (!/^\d+-\d+-\d+$/.test(k)) return;
+    var _k$split3 = k.split("-"),
+      _k$split4 = _slicedToArray(_k$split3, 3),
+      y = _k$split4[0],
+      c = _k$split4[1],
+      n = _k$split4[2];
+    var qd = stats[k].qd || {};
+    Object.keys(qd).sort().forEach(function (dev) {
+      Object.keys(qd[dev]).sort().forEach(function (id) {
+        var x = qd[dev][id];
+        lines.push([y, c, n, "Q" + id, dev, x.n, x.miss, x.skip, (x.t / 1000).toFixed(1), ""].join(","));
+      });
+    });
+  });
   return lines;
 }
 function downloadCsv(lines, prefix) {
@@ -2603,11 +2722,11 @@ function showMemo(onlyKey) {
     return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2];
   }).forEach(function (k) {
     if (onlyKey && k !== onlyKey) return;
-    var _k$split3 = k.split("-"),
-      _k$split4 = _slicedToArray(_k$split3, 3),
-      y = _k$split4[0],
-      c = _k$split4[1],
-      n = _k$split4[2];
+    var _k$split5 = k.split("-"),
+      _k$split6 = _slicedToArray(_k$split5, 3),
+      y = _k$split6[0],
+      c = _k$split6[1],
+      n = _k$split6[2];
     COURSES.forEach(function (co) {
       var x = records[k][co] && records[k][co].dev && records[k][co].dev[DEVICE_ID];
       if (!x) return;
@@ -2664,7 +2783,7 @@ function importCsv() {
   var rd = new FileReader();
   rd.onload = function () {
     var res = importText(String(rd.result));
-    $("csvMsg").textContent = "\u53D6\u308A\u8FBC\u307F\u5B8C\u4E86:".concat(res.ok, "\u4EF6") + (res.ng ? "(\u8AAD\u3081\u306A\u304B\u3063\u305F\u884C:".concat(res.ng, "\u4EF6)") : "");
+    $("csvMsg").textContent = importMsg(res);
     $("csvFile").value = "";
   };
   rd.readAsText(f, "UTF-8");
@@ -2683,6 +2802,25 @@ function mergeRecord(key, co, dev, inc) {
   }
   return false;
 }
+// にがてデータ1件を取り込む(同じ端末IDは回数の多い方を採用)
+function mergeQ(key, dev, id, inc) {
+  dev = normId(dev);
+  var st = stats[key] = stats[key] || {
+    qd: {},
+    lastDay: null,
+    streak: 0,
+    lastMiss: {}
+  };
+  st.qd = st.qd || {};
+  var m = st.qd[dev] = st.qd[dev] || {};
+  var tot = function tot(x) {
+    return x.n + x.miss + x.skip;
+  };
+  if (!m[id] || tot(inc) > tot(m[id])) m[id] = inc;
+}
+function importMsg(res) {
+  return "\u53D6\u308A\u8FBC\u307F\u5B8C\u4E86:\u6210\u7E3E ".concat(res.ok, "\u4EF6\u30FB\u306B\u304C\u3066 ").concat(res.qn, "\u4EF6") + (res.ng ? "(\u8AAD\u3081\u306A\u304B\u3063\u305F\u884C:".concat(res.ng, "\u4EF6)") : "");
+}
 // CSVテキストを取り込む(ファイル・貼り付け共通)
 function importText(text) {
   text = text.replace(/^\uFEFF/, "");
@@ -2691,12 +2829,30 @@ function importText(text) {
       return l.trim() !== "";
     });
     var ok = 0,
-      ng = 0;
+      ng = 0,
+      qn = 0;
     rows.forEach(function (line, i) {
       var v = line.split(",").map(function (s) {
         return s.trim().replace(/^"|"$/g, "");
       });
       if (v[0] === "年") return; // 見出し行(何行あっても読み飛ばす)
+      // にがてデータの行
+      var qm = /^Q([1-9])x([1-9])$/i.exec(v[3] || "");
+      if (qm) {
+        if (v.length < 9 || !v[0] || !v[1] || !v[2] || !v[4]) {
+          ng++;
+          return;
+        }
+        var _key = "".concat(Number(v[0]), "-").concat(Number(v[1]), "-").concat(Number(v[2]));
+        mergeQ(_key, v[4], qm[1] + "x" + qm[2], {
+          n: Number(v[5]) || 0,
+          miss: Number(v[6]) || 0,
+          skip: Number(v[7]) || 0,
+          t: Math.round((Number(v[8]) || 0) * 1000)
+        });
+        qn++;
+        return;
+      }
       var co = v[3] === "ランダム" ? "R" : v[3];
       if (v.length < 10 || !COURSES.includes(co) || !v[0] || !v[1] || !v[2] || !v[4]) {
         ng++;
@@ -2718,9 +2874,11 @@ function importText(text) {
       ok++;
     });
     save(KEY_REC, records);
+    save(KEY_ST, stats);
     return {
       ok: ok,
-      ng: ng
+      ng: ng,
+      qn: qn
     };
   }
 }
@@ -2731,8 +2889,8 @@ function importPaste() {
     return;
   }
   var res = importText(t);
-  $("pasteMsg").textContent = "\u53D6\u308A\u8FBC\u307F\u5B8C\u4E86:".concat(res.ok, "\u4EF6") + (res.ng ? "(\u8AAD\u3081\u306A\u304B\u3063\u305F\u884C:".concat(res.ng, "\u4EF6)") : "");
-  if (res.ok) $("pasteText").value = "";
+  $("pasteMsg").textContent = importMsg(res);
+  if (res.ok || res.qn) $("pasteText").value = "";
 }
 // 手入力で1件取り込む
 (function () {
