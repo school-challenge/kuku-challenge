@@ -141,6 +141,21 @@
   .scope.nums button.nsel { outline: 3px solid #2fa66a; outline-offset: 1px; }
   .nlegend { font-size: 13px; color: #556; margin: 2px 0 8px; }
   .nlegend span { display: inline-block; padding: 1px 8px; margin: 2px 3px; border-radius: 6px; border: 1px solid #c9d3e0; background: #fff; }
+  .hf { display: flex; flex-wrap: wrap; margin: 0 -5px; }
+  .hf > div { width: 25%; padding: 0 5px; }
+  .hf > div.w2 { width: 50%; }
+  .hf select, .hf input, #hSort { font: inherit; font-size: 18px; padding: 6px; width: 100%; border: 2px solid #c9d3e0; border-radius: 10px; background: #fff; }
+  .hcols { display: flex; flex-wrap: wrap; }
+  .hcols label { display: inline-flex; align-items: center; font-size: 16px; margin: 4px 14px 4px 0; }
+  .hcols input { width: 20px; height: 20px; margin-right: 4px; }
+  table.hist th, table.hist td { font-size: 15px; padding: 6px 4px; white-space: nowrap; }
+  table.eff { border-collapse: separate; border-spacing: 2px; }
+  table.eff th { background: #e3e9f2; font-size: 13px; padding: 5px 2px; border-radius: 5px; white-space: nowrap; }
+  table.eff td { font-size: 15px; padding: 6px 2px; border-radius: 5px; cursor: pointer; border: none; min-width: 38px; }
+  table.eff td.e-none { background: #eceff3; color: #b0b8c4; }
+  table.eff td.e-tri { background: #fcd9c8; } table.eff td.e-star { background: #f9df8a; font-weight: bold; }
+  table.eff td.e-sum { background: #fff; cursor: default; font-weight: bold; }
+  table.eff td.on { outline: 3px solid #3b7ddd; }
 </style>
 </head>
 <body>
@@ -162,7 +177,7 @@ window.onerror = function (msg, src, line) {
     <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
     <button class="big" id="btnLogin" onclick="doLogin()">ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.20 (2026-12-13)</div>
+  <div class="footer">© 2026 muro | v0.21 (2026-12-14)</div>
 </div>
 
 <!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
@@ -190,6 +205,8 @@ window.onerror = function (msg, src, line) {
     <button class="sub" id="btnRanking" onclick="showRanking()">みんなのせいせき</button>
     <button class="sub student-only personal-mode" onclick="showWeak()">にがてチェック(九九の表)</button>
     <button class="sub admin-only" onclick="showWeak()">にがて表(クラス全体)</button>
+    <button class="sub admin-only" onclick="showHist()">実施結果の一覧</button>
+    <button class="sub admin-only" onclick="showEffort()">頑張り表</button>
     <button class="sub admin-only" onclick="showCsv()">成績の移入/移出</button>
     <button class="sub admin-only" onclick="showSettings()">カスタマイズ</button>
   </div>
@@ -244,6 +261,53 @@ window.onerror = function (msg, src, line) {
       <span><i style="background:#eceff3"></i>まだ</span>
     </div>
     <div class="weak-detail" id="weakDetail">ますを おすと くわしく みられるよ</div>
+  </div>
+</div>
+
+<!-- 実施結果の一覧(管理者) -->
+<div id="hist" class="screen">
+  <div class="bar"><h2 style="margin:0">実施結果の一覧</h2><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="card">
+    <div class="hf">
+      <div><label>年</label><select id="hY"></select></div>
+      <div><label>組</label><select id="hC"></select></div>
+      <div><label>番号</label><select id="hN"></select></div>
+      <div><label>コース</label><select id="hCo"></select></div>
+    </div>
+    <div class="hf">
+      <div class="w2"><label>実施日(から)</label><input type="date" id="hFrom"></div>
+      <div class="w2"><label>実施日(まで)</label><input type="date" id="hTo"></div>
+    </div>
+    <label>並べ替え</label>
+    <select id="hSort">
+      <option value="dateDesc">実施日(新しい順)</option>
+      <option value="dateAsc">実施日(古い順)</option>
+      <option value="timeAsc">タイム(速い順)</option>
+      <option value="timeDesc">タイム(遅い順)</option>
+    </select>
+    <label>表示する項目</label>
+    <div id="hCols" class="hcols"></div>
+    <div style="margin-top:10px"><button onclick="exportHist()">この一覧をCSVで保存</button></div>
+  </div>
+  <div class="card">
+    <div class="info" id="hCount" style="text-align:left;margin:0 0 6px"></div>
+    <div style="overflow-x:auto"><table class="hist" id="hTable"></table></div>
+  </div>
+</div>
+
+<!-- 頑張り表(管理者) -->
+<div id="effort" class="screen">
+  <div class="bar"><h2 style="margin:0">頑張り表</h2><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="card">
+    <div id="effFilter"></div>
+    <div class="legend">
+      <span><i style="background:#eceff3"></i>まだ</span>
+      <span><i style="background:#fcd9c8"></i>△ まちがい・スキップあり</span>
+      <span><i style="background:#f9df8a"></i>★ ノーミスでクリア</span>
+      <span>マスの数字=取り組み回数</span>
+    </div>
+    <div style="overflow-x:auto"><table class="eff" id="effTable"></table></div>
+    <div class="weak-detail" id="effDetail">マスを おすと くわしく みられるよ</div>
   </div>
 </div>
 
@@ -1339,6 +1403,29 @@ function qOf(k) {
 function dayStr(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
+// 実施ごとの記録(履歴)。hist = { 端末ID: { "日時|年-組-番号|コース": {k, c, d(日時), t(秒), m(まちがい), s(スキップ), q(問題数)} } }
+// 端末IDと日時で区別するので、CSVで何度取り込んでも重複しない
+var KEY_HIST = "kuku_hist_v1";
+var hist = load(KEY_HIST, {});
+function addHist(dev, e) {
+  dev = normId(dev);
+  var m = hist[dev] = hist[dev] || {},
+    id = e.d + "|" + e.k + "|" + e.c;
+  if (m[id]) return false;
+  m[id] = e;
+  return true;
+}
+function allHist() {
+  var out = [];
+  Object.keys(hist).forEach(function (dev) {
+    return Object.keys(hist[dev]).forEach(function (id) {
+      return out.push(Object.assign({
+        dev: dev
+      }, hist[dev][id]));
+    });
+  });
+  return out;
+}
 // 全端末分をまとめた成績
 function summary(rec) {
   if (!rec || !rec.dev) return null;
@@ -1559,11 +1646,11 @@ function _doLogin() {
           }
           // えらんでいない所を赤くして知らせる
           _miss = [];
-          [["pkYear", y, "年"], ["pkClass", c, "組"], ["pkNo", n, "番号"]].forEach(function (_ref4) {
-            var _ref5 = _slicedToArray(_ref4, 3),
-              id = _ref5[0],
-              v = _ref5[1],
-              label = _ref5[2];
+          [["pkYear", y, "年"], ["pkClass", c, "組"], ["pkNo", n, "番号"]].forEach(function (_ref18) {
+            var _ref19 = _slicedToArray(_ref18, 3),
+              id = _ref19[0],
+              v = _ref19[1],
+              label = _ref19[2];
             if (v) return;
             _miss.push(label);
             var el = $(id);
@@ -2098,6 +2185,17 @@ function finishQuiz() {
     if (miss === 0) d.perfect = (d.perfect || 0) + 1; // ノーミスでクリア
   }
   save(KEY_REC, records);
+  // 実施ごとの記録(履歴)
+  addHist(DEVICE_ID, {
+    k: user.key,
+    c: course,
+    d: d.lastDate,
+    t: sec,
+    m: miss,
+    s: skipped.length,
+    q: qs.length
+  });
+  save(KEY_HIST, hist);
   // 1問ごとの記録・連続日数
   var st = stats[user.key] = stats[user.key] || {
     qd: {},
@@ -2557,6 +2655,252 @@ function redCount(k) {
   return c;
 }
 
+// ===== 実施結果の一覧(管理者) =====
+var H_COLS = [["y", "年"], ["c", "組"], ["n", "番号"], ["co", "コース"], ["d", "実施日時"], ["t", "タイム(秒)"], ["m", "まちがい"], ["s", "スキップ"], ["q", "問題数"]];
+var hColOn = {
+  y: 1,
+  c: 1,
+  n: 1,
+  co: 1,
+  d: 1,
+  t: 1,
+  m: 1,
+  s: 1,
+  q: 1
+};
+function fillSel(id, items) {
+  var el = $(id),
+    cur = el.value;
+  el.innerHTML = "";
+  items.forEach(function (_ref4) {
+    var _ref5 = _slicedToArray(_ref4, 2),
+      v = _ref5[0],
+      t = _ref5[1];
+    return el.appendChild(new Option(t, v));
+  });
+  if (items.some(function (x) {
+    return x[0] === cur;
+  })) el.value = cur;
+}
+function fmtDate(iso) {
+  var d = new Date(iso),
+    p = function p(v) {
+      return String(v).padStart(2, "0");
+    };
+  return isNaN(d) ? iso : "".concat(d.getFullYear(), "/").concat(p(d.getMonth() + 1), "/").concat(p(d.getDate()), " ").concat(p(d.getHours()), ":").concat(p(d.getMinutes()));
+}
+function showHist() {
+  var rng = function rng(n, suf) {
+    var a = [["all", "すべて"]];
+    for (var i = 1; i <= n; i++) a.push([String(i), i + suf]);
+    return a;
+  };
+  fillSel("hY", rng(6, "年"));
+  fillSel("hC", rng(settings.maxClass, "組"));
+  fillSel("hN", rng(settings.maxNo, "番"));
+  fillSel("hCo", [["all", "すべて"]].concat(COURSES.map(function (c) {
+    return [c, courseName(c)];
+  })));
+  var box = $("hCols");
+  box.innerHTML = "";
+  H_COLS.forEach(function (_ref6) {
+    var _ref7 = _slicedToArray(_ref6, 2),
+      k = _ref7[0],
+      t = _ref7[1];
+    var lb = document.createElement("label"),
+      cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!hColOn[k];
+    cb.onchange = function () {
+      hColOn[k] = cb.checked ? 1 : 0;
+      renderHist();
+    };
+    lb.appendChild(cb);
+    lb.appendChild(document.createTextNode(t));
+    box.appendChild(lb);
+  });
+  ["hY", "hC", "hN", "hCo", "hFrom", "hTo", "hSort"].forEach(function (id) {
+    $(id).onchange = renderHist;
+  });
+  renderHist();
+  show("hist");
+}
+function histRows() {
+  var fy = $("hY").value,
+    fc = $("hC").value,
+    fn = $("hN").value,
+    fco = $("hCo").value;
+  var from = $("hFrom").value,
+    to = $("hTo").value;
+  var rows = allHist().filter(function (e) {
+    var p = e.k.split("-"),
+      day = dayStr(new Date(e.d));
+    return (fy === "all" || p[0] === fy) && (fc === "all" || p[1] === fc) && (fn === "all" || p[2] === fn) && (fco === "all" || e.c === fco) && (!from || day >= from) && (!to || day <= to);
+  });
+  var so = $("hSort").value;
+  rows.sort(function (a, b) {
+    return so === "dateAsc" ? a.d < b.d ? -1 : 1 : so === "dateDesc" ? a.d < b.d ? 1 : -1 : so === "timeAsc" ? a.t - b.t : b.t - a.t;
+  });
+  return rows;
+}
+function histCell(e, k) {
+  var p = e.k.split("-");
+  return k === "y" ? p[0] : k === "c" ? p[1] : k === "n" ? p[2] : k === "co" ? courseName(e.c) : k === "d" ? fmtDate(e.d) : k === "t" ? e.t.toFixed(1) : k === "m" ? e.m : k === "s" ? e.s : e.q;
+}
+function renderHist() {
+  var rows = histRows(),
+    cols = H_COLS.filter(function (_ref8) {
+      var _ref9 = _slicedToArray(_ref8, 1),
+        k = _ref9[0];
+      return hColOn[k];
+    });
+  var MAX = 500;
+  $("hCount").textContent = "".concat(rows.length, "\u4EF6") + (rows.length > MAX ? "(\u5148\u982D\u306E".concat(MAX, "\u4EF6\u3092\u8868\u793A\u3002CSV\u306B\u306F\u5168\u4EF6\u3092\u4FDD\u5B58)") : "") + "  ※v0.21以降に実施した分が対象";
+  var html = "<tr>" + cols.map(function (_ref0) {
+    var _ref1 = _slicedToArray(_ref0, 2),
+      t = _ref1[1];
+    return "<th>".concat(t, "</th>");
+  }).join("") + "</tr>";
+  rows.slice(0, MAX).forEach(function (e) {
+    html += "<tr>" + cols.map(function (_ref10) {
+      var _ref11 = _slicedToArray(_ref10, 1),
+        k = _ref11[0];
+      return "<td>".concat(histCell(e, k), "</td>");
+    }).join("") + "</tr>";
+  });
+  if (!rows.length) html += "<tr><td colspan=\"".concat(cols.length || 1, "\">\u6761\u4EF6\u306B\u5408\u3046\u8A18\u9332\u306F\u3042\u308A\u307E\u305B\u3093</td></tr>");
+  $("hTable").innerHTML = html;
+}
+function exportHist() {
+  var rows = histRows(),
+    cols = H_COLS.filter(function (_ref12) {
+      var _ref13 = _slicedToArray(_ref12, 1),
+        k = _ref13[0];
+      return hColOn[k];
+    });
+  if (!rows.length) {
+    note("出力する記録がありません");
+    return;
+  }
+  if (!canDownload) {
+    note("この端末はファイルを保存できません");
+    return;
+  }
+  var lines = [cols.map(function (_ref14) {
+    var _ref15 = _slicedToArray(_ref14, 2),
+      t = _ref15[1];
+    return t;
+  }).join(",")].concat(rows.map(function (e) {
+    return cols.map(function (_ref16) {
+      var _ref17 = _slicedToArray(_ref16, 1),
+        k = _ref17[0];
+      return histCell(e, k);
+    }).join(",");
+  }));
+  var blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+    type: "text/csv"
+  });
+  var d = new Date(),
+    p = function p(v) {
+      return String(v).padStart(2, "0");
+    };
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "kuku_list_".concat(d.getFullYear()).concat(p(d.getMonth() + 1)).concat(p(d.getDate()), "_").concat(p(d.getHours())).concat(p(d.getMinutes()), ".csv");
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () {
+    return URL.revokeObjectURL(a.href);
+  }, 1000);
+}
+
+// ===== 頑張り表(管理者) =====
+var effY = "1",
+  effC = "1",
+  effSel = null;
+function showEffort() {
+  effSel = null;
+  renderEffort();
+  show("effort");
+}
+function renderEffort() {
+  if (Number(effC) > settings.maxClass) effC = "1";
+  var f = $("effFilter");
+  f.innerHTML = "";
+  var mk = function mk(n, cur, label, set) {
+    var row = document.createElement("div");
+    row.className = "scope";
+    var _loop3 = function _loop3() {
+      var v = String(i),
+        b = document.createElement("button");
+      b.textContent = v + label;
+      if (v === cur) b.className = "sel";
+      b.onclick = function () {
+        set(v);
+        effSel = null;
+        renderEffort();
+      };
+      row.appendChild(b);
+    };
+    for (var i = 1; i <= n; i++) {
+      _loop3();
+    }
+    f.appendChild(row);
+  };
+  mk(6, effY, "年", function (v) {
+    effY = v;
+  });
+  mk(settings.maxClass, effC, "組", function (v) {
+    effC = v;
+  });
+  // ノーミスでクリアした記録(履歴から。複数端末の分も含む)
+  var perfect = {};
+  allHist().forEach(function (e) {
+    if (e.m === 0 && e.s === 0) perfect[e.k + "|" + e.c] = true;
+  });
+  var html = "<tr><th>番号</th>" + COURSES.map(function (c) {
+    return "<th>".concat(c === "R" ? "ラ" : c + "の段", "</th>");
+  }).join("") + "<th>合計</th><th>★</th></tr>";
+  var _loop4 = function _loop4() {
+    var k = "".concat(effY, "-").concat(effC, "-").concat(i);
+    var tot = 0,
+      stars = 0,
+      cells = "";
+    COURSES.forEach(function (c) {
+      var x = summary(records[k] && records[k][c]);
+      var cnt = x ? x.count : 0,
+        star = x && x.perfect > 0 || perfect[k + "|" + c];
+      tot += cnt;
+      if (cnt && star) stars++;
+      var cls = !cnt ? "e-none" : star ? "e-star" : "e-tri",
+        id = k + "|" + c;
+      cells += "<td class=\"".concat(cls).concat(effSel === id ? " on" : "", "\" data-id=\"").concat(id, "\">").concat(cnt || "-", "</td>");
+    });
+    html += "<tr><th>".concat(i, "</th>").concat(cells, "<td class=\"e-sum\">").concat(tot, "</td><td class=\"e-sum\">").concat(stars, "</td></tr>");
+  };
+  for (var i = 1; i <= settings.maxNo; i++) {
+    _loop4();
+  }
+  $("effTable").innerHTML = html;
+  document.querySelectorAll("#effTable td[data-id]").forEach(function (td) {
+    td.onclick = function () {
+      effSel = td.getAttribute("data-id");
+      renderEffort();
+    };
+  });
+  if (effSel) {
+    var _effSel$split = effSel.split("|"),
+      _effSel$split2 = _slicedToArray(_effSel$split, 2),
+      k = _effSel$split2[0],
+      c = _effSel$split2[1],
+      p = k.split("-"),
+      x = summary(records[k] && records[k][c]);
+    var star = x && x.perfect > 0 || perfect[effSel];
+    $("effDetail").innerHTML = "".concat(p[0], "\u5E74").concat(p[1], "\u7D44 ").concat(p[2], "\u756A ").concat(courseName(c), "<br>") + (!x || !x.count ? "まだ 取り組んでいません" : "".concat(x.count, "\u56DE / \u30D9\u30B9\u30C8 ").concat(x.best != null ? x.best.toFixed(1) + "秒" : "-", " / ").concat(star ? "★ノーミスでクリア" : "△ まだノーミスなし") + (x.lastDate ? " / \u6700\u5F8C\u306E\u5B9F\u65BD ".concat(fmtDate(x.lastDate)) : ""));
+  } else $("effDetail").textContent = "マスを おすと くわしく みられるよ";
+}
+
 // ===== みんなのせいせき =====
 var rankCourse = "1";
 var rankScope = "all"; // "all" = 学校全体、"1"~"6" = 学年
@@ -2691,6 +3035,19 @@ function csvLines(onlyKey) {
       });
     });
   });
+  // 実施ごとの記録(履歴)。コース欄が「H3」「HR」の行。
+  // 列の意味:年,組,番号,Hコース,端末ID,タイム秒,まちがい数,スキップ数,問題数,実施日時
+  allHist().sort(function (a, b) {
+    return a.k + a.d < b.k + b.d ? -1 : 1;
+  }).forEach(function (e) {
+    if (onlyKey && e.k !== onlyKey) return;
+    var _e$k$split = e.k.split("-"),
+      _e$k$split2 = _slicedToArray(_e$k$split, 3),
+      y = _e$k$split2[0],
+      c = _e$k$split2[1],
+      n = _e$k$split2[2];
+    lines.push([y, c, n, "H" + e.c, e.dev, e.t, e.m, e.s, e.q, e.d].join(","));
+  });
   return lines;
 }
 function downloadCsv(lines, prefix) {
@@ -2823,7 +3180,7 @@ function mergeQ(key, dev, id, inc) {
   if (!m[id] || tot(inc) > tot(m[id])) m[id] = inc;
 }
 function importMsg(res) {
-  return "\u53D6\u308A\u8FBC\u307F\u5B8C\u4E86:\u6210\u7E3E ".concat(res.ok, "\u4EF6\u30FB\u306B\u304C\u3066 ").concat(res.qn, "\u4EF6") + (res.ng ? "(\u8AAD\u3081\u306A\u304B\u3063\u305F\u884C:".concat(res.ng, "\u4EF6)") : "");
+  return "\u53D6\u308A\u8FBC\u307F\u5B8C\u4E86:\u6210\u7E3E ".concat(res.ok, "\u4EF6\u30FB\u306B\u304C\u3066 ").concat(res.qn, "\u4EF6\u30FB\u5B9F\u65BD\u8A18\u9332 ").concat(res.hn, "\u4EF6") + (res.ng ? "(\u8AAD\u3081\u306A\u304B\u3063\u305F\u884C:".concat(res.ng, "\u4EF6)") : "");
 }
 // CSVテキストを取り込む(ファイル・貼り付け共通)
 function importText(text) {
@@ -2834,7 +3191,8 @@ function importText(text) {
     });
     var ok = 0,
       ng = 0,
-      qn = 0;
+      qn = 0,
+      hn = 0;
     rows.forEach(function (line, i) {
       var v = line.split(",").map(function (s) {
         return s.trim().replace(/^"|"$/g, "");
@@ -2855,6 +3213,26 @@ function importText(text) {
           t: Math.round((Number(v[8]) || 0) * 1000)
         });
         qn++;
+        return;
+      }
+      // 実施ごとの記録(履歴)の行
+      var hm = /^H([1-9R])$/i.exec(v[3] || "");
+      if (hm) {
+        if (v.length < 10 || !v[0] || !v[1] || !v[2] || !v[4] || !v[9]) {
+          ng++;
+          return;
+        }
+        var _key2 = "".concat(Number(v[0]), "-").concat(Number(v[1]), "-").concat(Number(v[2]));
+        addHist(v[4], {
+          k: _key2,
+          c: hm[1].toUpperCase(),
+          d: v[9],
+          t: Number(v[5]) || 0,
+          m: Number(v[6]) || 0,
+          s: Number(v[7]) || 0,
+          q: Number(v[8]) || 0
+        });
+        hn++;
         return;
       }
       var co = v[3] === "ランダム" ? "R" : v[3];
@@ -2879,10 +3257,12 @@ function importText(text) {
     });
     save(KEY_REC, records);
     save(KEY_ST, stats);
+    save(KEY_HIST, hist);
     return {
       ok: ok,
       ng: ng,
-      qn: qn
+      qn: qn,
+      hn: hn
     };
   }
 }
@@ -2894,7 +3274,7 @@ function importPaste() {
   }
   var res = importText(t);
   $("pasteMsg").textContent = importMsg(res);
-  if (res.ok || res.qn) $("pasteText").value = "";
+  if (res.ok || res.qn || res.hn) $("pasteText").value = "";
 }
 // 手入力で1件取り込む
 (function () {
@@ -2961,6 +3341,8 @@ function _clearAll() {
           save(KEY_REC, records);
           stats = {};
           save(KEY_ST, stats);
+          hist = {};
+          save(KEY_HIST, hist);
           note("消去しました");
         case 5:
           return _context5.a(2);
