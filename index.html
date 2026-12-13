@@ -151,7 +151,7 @@ window.onerror = function (msg, src, line) {
     <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
     <button class="big" id="btnLogin" onclick="doLogin()" disabled>ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.14 (2026-12-13)</div>
+  <div class="footer">© 2026 muro | v0.15 (2026-12-13)</div>
 </div>
 
 <!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
@@ -2174,7 +2174,7 @@ function showPraise(sec, before, isBest, ex) {
   if (ex.hasSkip) {
     $("fSkip").innerHTML = "スキップした もんだい:" + skipped.map(function (q) {
       return "".concat(q[0], "\xD7").concat(q[1]);
-    }).join("、") + "<br>こんかいは ベスト・ランキングの たいしょうがいだよ";
+    }).join("、") + "<br>スキップが あったので、こんかいの きろくは ランキングに はいらないよ";
   }
   // 前回よりはやくなったか
   if (!ex.hasSkip && before.last != null && sec < before.last) {
@@ -2196,12 +2196,16 @@ function showPraise(sec, before, isBest, ex) {
     grd = rankOf(user.key, user.y);
   var TOP = 10;
   var rankHtml = "";
+  if (ex.hasSkip && sch) rankHtml += "いまの じゅんい(まえの きろくで)<br>";
   if (sch) rankHtml += "\u304C\u3063\u3053\u3046\u305C\u3093\u305F\u3044\u3067 <b>".concat(sch.rank, "\u3044</b>(").concat(sch.total, "\u306B\u3093\u4E2D)");
   if (grd) rankHtml += "<br>".concat(user.y, "\u306D\u3093\u3067 <b>").concat(grd.rank, "\u3044</b>(").concat(grd.total, "\u306B\u3093\u4E2D)");
   $("fRank").innerHTML = rankHtml;
+  $("fRank").style.display = rankHtml ? "" : "none";
   // ランクインのお祝いは、今回の記録で自己ベストを出したときだけ(遅かった回はキープ中と表示)
   var rankIn = false;
-  if (!isBest) {
+  if (ex.hasSkip) {
+    // スキップした回は順位のお祝い・キープ表示をしない
+  } else if (!isBest) {
     if (sch && sch.rank <= TOP) lines.push("\u304C\u3063\u3053\u3046\u3067 ".concat(sch.rank, "\u3044 \u3092 \u30AD\u30FC\u30D7\u4E2D!"));else if (grd && grd.rank <= TOP) lines.push("".concat(user.y, "\u306D\u3093\u3067 ").concat(grd.rank, "\u3044 \u3092 \u30AD\u30FC\u30D7\u4E2D!"));
   } else if (sch && sch.rank <= TOP) {
     rankIn = true;
