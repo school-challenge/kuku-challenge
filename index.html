@@ -162,7 +162,7 @@ window.onerror = function (msg, src, line) {
     <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
     <button class="big" id="btnLogin" onclick="doLogin()">ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.18 (2026-12-13)</div>
+  <div class="footer">© 2026 muro | v0.20 (2026-12-13)</div>
 </div>
 
 <!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
@@ -187,7 +187,7 @@ window.onerror = function (msg, src, line) {
   <div class="export-info admin-only" id="exportInfoMenu"></div>
   <div class="menu-grid">
     <button class="sub student-only" onclick="showRecords()">わたしのせいせき</button>
-    <button class="sub" onclick="showRanking()">みんなのせいせき</button>
+    <button class="sub" id="btnRanking" onclick="showRanking()">みんなのせいせき</button>
     <button class="sub student-only personal-mode" onclick="showWeak()">にがてチェック(九九の表)</button>
     <button class="sub admin-only" onclick="showWeak()">にがて表(クラス全体)</button>
     <button class="sub admin-only" onclick="showCsv()">成績の移入/移出</button>
@@ -1651,6 +1651,8 @@ function enterMenu() {
   document.querySelectorAll(".student-only.personal-mode").forEach(function (el) {
     return el.style.display = user.admin || settings.shared ? "none" : "";
   });
+  // 個人端末モードの児童には「みんなのせいせき」を出さない(管理者・共有端末では表示)
+  $("btnRanking").style.display = !user.admin && !settings.shared ? "none" : "";
   course = null;
   renderCourses();
   renderExportInfo();
@@ -2285,8 +2287,10 @@ function showPraise(sec, before, isBest, ex) {
   }
   if (!ex.hasSkip && before.best == null) lines.push("はじめての きろく!");
   // 順位
-  var sch = rankOf(user.key, null),
-    grd = rankOf(user.key, user.y);
+  // 個人端末モードでは、ほかの人との比較(順位・ランクイン)を出さない
+  var compare = settings.shared;
+  var sch = compare ? rankOf(user.key, null) : null,
+    grd = compare ? rankOf(user.key, user.y) : null;
   var TOP = 10;
   var rankHtml = "";
   if (ex.hasSkip && sch) rankHtml += "いまの じゅんい(まえの きろくで)<br>";
