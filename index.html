@@ -32,11 +32,23 @@
   button.sub { background: #e3e9f2; color: #223; }
   button.warn { background: #d9534f; }
   button:disabled { background: #b8c2cf; cursor: default; }
+  .stabs.ctabs { margin: 0 -3px 10px; }
+  .stabs.ctabs button { flex: 1 1 40%; font-size: 19px; padding: 12px 4px; }
+  table.eff th.nlink { cursor: pointer; background: #dbe8fb; color: #1d4f9c; text-decoration: underline; }
+  .card.quick { background: #eaf6ee; text-align: center; padding: 14px 16px 6px; }
+  .card.quick .big { background: #2fa66a; font-size: 24px; margin: 0; }
+  .card.quick .info { margin: 8px 0 4px; }
+  .stabs { display: flex; flex-wrap: wrap; margin: -3px -3px 12px; }
+  .stabs button { -webkit-box-flex: 1; flex: 1 1 17%; margin: 3px; padding: 10px 4px; font-size: 17px; background: #fff; color: #335; border: 2px solid #c9d3e0; }
+  .stabs button.sel { background: #3b7ddd; color: #fff; border-color: #3b7ddd; }
+  .spane { display: none; }
+  .spane.on { display: block; }
+  .spane > h2:first-child { margin-top: 0 !important; }
   .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.08); margin-bottom: 14px; }
   label { display: block; font-size: 18px; margin: 10px 0 6px; }
   /* iPadでは user-select:none があると入力欄・ドロップダウンが反応しないため、入力部品だけ解除 */
   select, input, textarea { -webkit-user-select: auto; user-select: auto; }
-  select, input[type=number] { font: inherit; font-size: 22px; padding: 8px; width: 100%; border: 2px solid #c9d3e0; border-radius: 10px; background: #fff; }
+  select, input[type=number], #settings input[type=password] { font: inherit; font-size: 22px; padding: 8px; width: 100%; border: 2px solid #c9d3e0; border-radius: 10px; background: #fff; }
   .row3 { display: flex; margin: 0 -6px; }
   .row3 > div { width: 33.333%; padding: 0 6px; }
   .center { text-align: center; }
@@ -185,13 +197,18 @@ window.onerror = function (msg, src, line) {
 <!-- ログイン画面 -->
 <div id="login" class="screen active">
   <h1>九九チャレンジ</h1>
+  <!-- 個人端末:前回の人ですぐ始める -->
+  <div class="card quick" id="quickLogin">
+    <button class="big" id="btnQuick" onclick="quickLogin()"></button>
+    <p class="info">ちがう人は、下から えらんでね</p>
+  </div>
   <div class="card">
     <label>年(ねん)</label><div class="pick" id="pkYear"></div>
     <label>組(くみ)</label><div class="pick" id="pkClass"></div>
     <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
     <button class="big" id="btnLogin" onclick="doLogin()">ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.23 (2026-12-14)</div>
+  <div class="footer">© 2026 muro | v0.27 (2026-12-15)</div>
 </div>
 
 <!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
@@ -218,9 +235,8 @@ window.onerror = function (msg, src, line) {
     <button class="sub student-only" onclick="showRecords()">わたしのせいせき</button>
     <button class="sub" id="btnRanking" onclick="showRanking()">みんなのせいせき</button>
     <button class="sub student-only personal-mode" onclick="showWeak()">にがてチェック(九九の表)</button>
-    <button class="sub admin-only" onclick="showWeak()">にがて表(クラス全体)</button>
+    <button class="sub admin-only" onclick="showEffort()">クラスのようす(とりくみ・にがて)</button>
     <button class="sub admin-only" onclick="showHist()">実施結果の一覧</button>
-    <button class="sub admin-only" onclick="showEffort()">頑張り表</button>
     <button class="sub admin-only" onclick="showCsv()">成績の移入/移出</button>
     <button class="sub admin-only" onclick="showSettings()">カスタマイズ</button>
   </div>
@@ -269,6 +285,10 @@ window.onerror = function (msg, src, line) {
 <!-- にがてチェック(九九の表) -->
 <div id="weak" class="screen">
   <div class="bar"><h2 style="margin:0" id="weakTitle">にがてチェック</h2><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="stabs ctabs admin-only">
+    <button data-ct="eff" onclick="classTab('eff')">とりくみ</button>
+    <button data-ct="weak" class="sel" onclick="classTab('weak')">にがて</button>
+  </div>
   <div class="card">
     <div id="weakFilter"></div>
     <div id="weakWho" class="info" style="margin:0 0 8px"></div>
@@ -314,9 +334,13 @@ window.onerror = function (msg, src, line) {
   </div>
 </div>
 
-<!-- 頑張り表(管理者) -->
+<!-- クラスのようす:とりくみタブ(旧がんばり表・管理者) -->
 <div id="effort" class="screen">
-  <div class="bar"><h2 style="margin:0">頑張り表</h2><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="bar"><h2 style="margin:0">クラスのようす</h2><button class="sub" onclick="show('menu')">もどる</button></div>
+  <div class="stabs ctabs admin-only">
+    <button data-ct="eff" class="sel" onclick="classTab('eff')">とりくみ</button>
+    <button data-ct="weak" onclick="classTab('weak')">にがて</button>
+  </div>
   <div class="card">
     <div id="effFilter"></div>
     <div class="legend">
@@ -324,6 +348,7 @@ window.onerror = function (msg, src, line) {
       <span><i style="background:#fcd9c8"></i>△ まちがい・スキップあり</span>
       <span><i style="background:#f9df8a"></i>★ ノーミスでクリア</span>
       <span>マスの数字=取り組み回数</span>
+      <span>番号を押すと その子の にがてを表示</span>
     </div>
     <div class="eff-scroll" id="effScroll"><table class="eff" id="effTable"></table></div>
     <div class="weak-detail" id="effDetail">マスを おすと くわしく みられるよ</div>
@@ -431,13 +456,19 @@ window.onerror = function (msg, src, line) {
 <div id="settings" class="screen">
   <div class="bar"><h2 style="margin:0">カスタマイズ</h2><button class="sub" onclick="show('menu')">もどる</button></div>
   <div class="card">
+    <div class="stabs" id="sTabs">
+      <button data-tab="q" onclick="setTab('q')">問題</button>
+      <button data-tab="io" onclick="setTab('io')">入力・音</button>
+      <button data-tab="view" onclick="setTab('view')">表示・にがて</button>
+      <button data-tab="dev" onclick="setTab('dev')">端末・ログイン</button>
+      <button data-tab="pw" onclick="setTab('pw')">管理者</button>
+    </div>
+    <div class="spane" data-tab="q">
     <h2>問題数</h2>
-    <p style="font-size:18px;margin:4px 0">1~9の段:昇順 9問(×1~×9)・降順 8問(×8~×1)(固定)</p>
-    <label>1~9の段:ランダム(1~50問)</label><input type="number" id="sRand" min="1" max="50">
-    <label>ランダム(九九全体)(1~99問)</label><input type="number" id="sAll" min="1" max="99">
-    <h2 style="margin-top:20px">ログイン</h2>
-    <label>1学年の組の数(1~9)</label><input type="number" id="sMaxClass" min="1" max="9">
-    <label>1クラスの人数(番号の上限)(1~50)</label><input type="number" id="sMaxNo" min="1" max="50">
+    <label>1～9の段のランダム問題数(1～50問)</label><input type="number" id="sRand" min="1" max="50">
+    <label>ランダム(九九全体)の問題数(1～99問)</label><input type="number" id="sAll" min="1" max="99">
+    </div>
+    <div class="spane" data-tab="io">
     <h2 style="margin-top:20px">答えの入力</h2>
     <label class="chk"><input type="checkbox" id="sAutoNext"> 自動で判定する(答えの桁数まで入力したら「こたえる」を押さなくても判定)</label>
     <h2 style="margin-top:20px">音</h2>
@@ -448,8 +479,22 @@ window.onerror = function (msg, src, line) {
       <option value="kuku">九九読み(例:はちいちが)</option>
       <option value="kake">かけ算読み(例:8 かける 1 は)</option>
     </select>
+    </div>
+    <div class="spane" data-tab="view">
+    <h2 style="margin-top:20px">コースボタンの表示</h2>
+    <label>個人端末のとき</label>
+    <select id="sMarkP">
+      <option value="mark">マークあり(まだ・△・★とベストタイム)</option>
+      <option value="plain">マークなし(コース名だけ)</option>
+    </select>
+    <label>共有端末のとき</label>
+    <select id="sMarkS">
+      <option value="mark">マークあり(まだ・△・★とベストタイム)</option>
+      <option value="plain">マークなし(コース名だけ)</option>
+    </select>
+    <p class="info" style="text-align:left">初期値:個人端末=マークあり、共有端末=マークなし。</p>
     <h2 style="margin-top:20px">にがてチェックの判定(赤=まちがいが おおい)</h2>
-    <label>まちがい・スキップの割合が何%以上(5~100)</label><input type="number" id="sErrPct" min="5" max="100" step="5">
+    <label>まちがい・スキップの割合が何%以上(5～100)</label><input type="number" id="sErrPct" min="5" max="100" step="5">
     <p class="info" style="text-align:left">その問題で、まちがいとスキップの回数が全体の回数のこの割合以上なら赤になります(初期値:20%)。</p>
     <h2 style="margin-top:20px">にがてチェックの判定(黄色=じかんが かかる)</h2>
     <div class="row3">
@@ -457,27 +502,39 @@ window.onerror = function (msg, src, line) {
       <div><label>かつ何秒以上</label><input type="number" id="sSlowSec" min="0" max="30" step="0.5"></div>
     </div>
     <p class="info" style="text-align:left">1問の平均の答える時間が、両方の条件にあてはまると黄色になります(初期値:2倍・5秒)。</p>
-    <h2 style="margin-top:20px">フラッシュ81(めくり方式)</h2>
-    <select id="sFlash">
-      <option value="self">自己判断(画面を押してめくる)</option>
-      <option value="pair">ペアで○×(となりの人が聞いて○か×を押す)</option>
-    </select>
-    <p class="info" style="text-align:left">81問を1回ずつランダムにめくり、ぜんぶめくるまでの時間を計ります。答えは入力しません。ペアで○×のときは、×の数をまちがいとして記録します。</p>
-    <h2 style="margin-top:20px">コースボタンの表示</h2>
-    <select id="sMark">
-      <option value="auto">端末の使い方に合わせる(個人端末=マークあり、共有端末=マークなし)</option>
-      <option value="mark">マークあり(まだ・△・★とベストタイム)</option>
-      <option value="plain">マークなし(コース名だけ)</option>
-    </select>
+    </div>
+    <div class="spane" data-tab="dev">
     <h2 style="margin-top:20px">端末の使い方</h2>
     <select id="sShared">
       <option value="0">個人端末(1人で使う)</option>
       <option value="1">共有端末(何人かで使う)</option>
     </select>
     <p class="info" style="text-align:left">共有端末では、結果を表示したあと「おわる」を押すか20秒たつと、ログイン画面にもどります。メニューなどで2分間操作がないときも、自動でログアウトします。</p>
+    <h2 style="margin-top:20px">ログイン</h2>
+    <label>1学年の組の数(1～9)</label><input type="number" id="sMaxClass" min="1" max="9">
+    <label>1クラスの人数(番号の上限)(1～50)</label><input type="number" id="sMaxNo" min="1" max="50">
+    </div>
+    <div class="spane" data-tab="pw">
+    <h2>管理者の暗証番号</h2>
+    <p class="info" style="text-align:left" id="pwState"></p>
+    <select id="sPwUse" onchange="pwUseChanged()">
+      <option value="1">暗証番号を使う</option>
+      <option value="0">暗証番号を使わない(だれでも管理者メニューを開ける)</option>
+    </select>
+    <div id="pwFields">
+      <label>新しい暗証番号(4文字以上)</label><input type="password" id="sPw1" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+      <label>もう一度入力</label><input type="password" id="sPw2" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+    </div>
+    <button class="big" onclick="savePassword()">暗証番号を変更する</button>
+    <p class="info" style="text-align:left">暗証番号はこの端末だけに保存されます。ほかのタブの「保存」「初期値にもどす」では変わりません。忘れると管理者メニューを開けなくなるので、控えておいてください。</p>
+    <div class="info" id="pwMsg"></div>
+    </div>
+    <div id="setBtns">
+    <p class="info" style="text-align:left">「保存」で、すべてのタブの内容を まとめて保存します。</p>
     <button class="big" onclick="saveSettings()">保存</button>
     <button class="big sub" onclick="resetSettings()">初期値にもどす</button>
     <div class="info" id="setMsg"></div>
+    </div>
   </div>
 </div>
 
@@ -1293,6 +1350,7 @@ var KEY_REC = "kuku_records_v1";
 var KEY_SET = "kuku_settings_v1";
 var KEY_DEV = "kuku_device_id";
 var KEY_EXP = "kuku_last_export";
+var KEY_LAST = "kuku_last_user"; // 個人端末:前回ログインした年組番号("2-1-7")
 var DEFAULT_SET = {
   asc: 9,
   desc: 8,
@@ -1306,7 +1364,8 @@ var DEFAULT_SET = {
   autoNext: true,
   shared: false,
   flash: "self",
-  mark: "auto",
+  markP: "mark",
+  markS: "plain",
   slowRatio: 2,
   slowSec: 5,
   errPct: 20,
@@ -1489,16 +1548,23 @@ var settings = function () {
   var saved = load(KEY_SET, {});
   // v0.1で保存した設定:降順が1問減った分、段のランダムを1問ふやして合計問題数を保つ
   if (saved.rand != null && !saved.ver) saved.rand = Math.min(50, saved.rand + 1);
+  // v0.23のコースボタン表示(mark: auto/mark/plain)を、個人端末用・共有端末用に分ける
+  if (saved.mark && saved.markP == null) {
+    if (saved.mark !== "auto") saved.markP = saved.markS = saved.mark;
+    delete saved.mark;
+  }
+  // フラッシュ81は自己判断のみ(ペアで○×はカスタマイズから外した)
   return Object.assign({}, DEFAULT_SET, saved, {
     asc: 9,
     desc: 8,
-    ver: 2
+    ver: 2,
+    flash: "self"
   }); // 昇順9問・降順8問は固定
 }();
 
 // ===== 共通 =====
 var user = null; // {y,c,n,key}
-var course = null; // "1"~"9" または "R"
+var course = null; // "1"～"9" または "R"
 var $ = function $(id) {
   return document.getElementById(id);
 };
@@ -1561,7 +1627,47 @@ function buildPicker(id, max, key) {
     _loop();
   }
 }
+// 個人端末:前回の人(なければ null)。今の組の数・人数の範囲外なら出さない
+function lastUser() {
+  if (settings.shared) return null;
+  var v = null;
+  try {
+    v = localStorage.getItem(KEY_LAST);
+  } catch (e) {}
+  var m = /^([1-6])-([1-9])-(\d{1,2})$/.exec(v || "");
+  if (!m || Number(m[2]) > settings.maxClass || Number(m[3]) > settings.maxNo || Number(m[3]) < 1) return null;
+  return {
+    y: m[1],
+    c: m[2],
+    n: m[3]
+  };
+}
+function quickLogin() {
+  var u = lastUser();
+  if (!u) {
+    renderLogin();
+    return;
+  }
+  user = {
+    y: u.y,
+    c: u.c,
+    n: u.n,
+    key: "".concat(u.y, "-").concat(u.c, "-").concat(u.n),
+    admin: false
+  };
+  enterMenu();
+}
 function renderLogin() {
+  var lu = lastUser();
+  $("quickLogin").style.display = lu ? "" : "none";
+  if (lu) {
+    $("btnQuick").textContent = "".concat(lu.y, "\u5E74").concat(lu.c, "\u7D44 ").concat(lu.n, "\u756A \u3067 \u306F\u3058\u3081\u308B");
+    if (!pick.n) {
+      pick.y = lu.y;
+      pick.c = lu.c;
+      pick.n = lu.n;
+    } // 下のボタンも前回の人を選んだ状態に
+  }
   if (pick.c && Number(pick.c) > settings.maxClass) pick.c = null;
   if (pick.n && Number(pick.n) > settings.maxNo) pick.n = null;
   buildPicker("pkYear", 6, "y");
@@ -1572,7 +1678,90 @@ function renderLogin() {
   $("btnLogin").textContent = ok ? "".concat(pick.y, "\u5E74").concat(pick.c, "\u7D44 ").concat(pick.n, "\u756A \u3067\u30ED\u30B0\u30A4\u30F3") : "ログイン";
 }
 // 管理者の暗証番号(SHA-256のハッシュ値で保持。暗証番号そのものはコードに書かない)
-var ADMIN_PW_HASH = "420c4676fdc77f06ad455ff8c8a18d8c0398f1c76c76f4ea5c1b981a39daae74";
+var ADMIN_PW_HASH = "420c4676fdc77f06ad455ff8c8a18d8c0398f1c76c76f4ea5c1b981a39daae74"; // 初期の暗証番号
+var KEY_PW = "kuku_admin_pw"; // 変更後:{use:true, hash:"…"} または {use:false}
+function adminPw() {
+  var v = load(KEY_PW, null);
+  if (v && v.use === false) return {
+    use: false
+  };
+  if (v && v.use && /^[0-9a-f]{64}$/.test(v.hash || "")) return {
+    use: true,
+    hash: v.hash
+  };
+  return {
+    use: true,
+    hash: ADMIN_PW_HASH
+  };
+}
+function showPwState() {
+  var a = adminPw();
+  $("pwState").textContent = !a.use ? "いまは:暗証番号を使っていません" : a.hash === ADMIN_PW_HASH ? "いまは:初期の暗証番号" : "いまは:変更した暗証番号";
+  $("sPwUse").value = a.use ? "1" : "0";
+  $("sPw1").value = $("sPw2").value = "";
+  $("pwMsg").textContent = "";
+  pwUseChanged();
+}
+function pwUseChanged() {
+  $("pwFields").style.display = $("sPwUse").value === "1" ? "" : "none";
+}
+function savePassword() {
+  return _savePassword.apply(this, arguments);
+}
+function _savePassword() {
+  _savePassword = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee() {
+    var a, b;
+    return _regenerator().w(function (_context) {
+      while (1) switch (_context.n) {
+        case 0:
+          if (!($("sPwUse").value === "0")) {
+            _context.n = 3;
+            break;
+          }
+          _context.n = 1;
+          return ask("暗証番号を使わないようにしますか?だれでも管理者メニューを開けるようになります。");
+        case 1:
+          if (_context.v) {
+            _context.n = 2;
+            break;
+          }
+          return _context.a(2);
+        case 2:
+          save(KEY_PW, {
+            use: false
+          });
+          showPwState();
+          $("pwMsg").textContent = "暗証番号を使わないようにしました";
+          return _context.a(2);
+        case 3:
+          a = $("sPw1").value, b = $("sPw2").value;
+          if (!(a.length < 4)) {
+            _context.n = 4;
+            break;
+          }
+          $("pwMsg").textContent = "4文字以上で入力してください";
+          return _context.a(2);
+        case 4:
+          if (!(a !== b)) {
+            _context.n = 5;
+            break;
+          }
+          $("pwMsg").textContent = "2回の入力が ちがいます";
+          return _context.a(2);
+        case 5:
+          save(KEY_PW, {
+            use: true,
+            hash: sha256(a)
+          });
+          showPwState();
+          $("pwMsg").textContent = "暗証番号を変更しました";
+        case 6:
+          return _context.a(2);
+      }
+    }, _callee);
+  }));
+  return _savePassword.apply(this, arguments);
+}
 function sha256(str) {
   // 小さなSHA-256(どの環境でも同じように動くよう自前で計算)
   var K = [],
@@ -1668,14 +1857,14 @@ function doLogin() {
   return _doLogin.apply(this, arguments);
 }
 function _doLogin() {
-  _doLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee() {
+  _doLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2() {
     var y, c, n, _miss;
-    return _regenerator().w(function (_context) {
-      while (1) switch (_context.n) {
+    return _regenerator().w(function (_context2) {
+      while (1) switch (_context2.n) {
         case 0:
           y = pick.y, c = pick.c, n = pick.n;
           if (!(!y || !c || !n)) {
-            _context.n = 1;
+            _context2.n = 1;
             break;
           }
           // えらんでいない所を赤くして知らせる
@@ -1696,16 +1885,16 @@ function _doLogin() {
             }, 2500);
           });
           note("".concat(_miss.join("・"), "\u3092 \u3048\u3089\u3093\u3067\u306D"));
-          return _context.a(2);
+          return _context2.a(2);
         case 1:
-          _context.n = 2;
+          _context2.n = 2;
           return ask("".concat(y, "\u5E74").concat(c, "\u7D44 ").concat(n, "\u756A \u3067\u3044\u3044\u3067\u3059\u304B?"));
         case 2:
-          if (_context.v) {
-            _context.n = 3;
+          if (_context2.v) {
+            _context2.n = 3;
             break;
           }
-          return _context.a(2);
+          return _context2.a(2);
         case 3:
           user = {
             y: y,
@@ -1714,11 +1903,16 @@ function _doLogin() {
             key: "".concat(y, "-").concat(c, "-").concat(n),
             admin: false
           };
+          if (!settings.shared) {
+            try {
+              localStorage.setItem(KEY_LAST, user.key);
+            } catch (e) {}
+          } // 次回「すぐ始める」用
           enterMenu();
         case 4:
-          return _context.a(2);
+          return _context2.a(2);
       }
-    }, _callee);
+    }, _callee2);
   }));
   return _doLogin.apply(this, arguments);
 } // 歯車マーク:暗証番号を入れると管理者になる
@@ -1726,38 +1920,55 @@ function adminLogin() {
   return _adminLogin.apply(this, arguments);
 }
 function _adminLogin() {
-  _adminLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2() {
-    var pw;
-    return _regenerator().w(function (_context2) {
-      while (1) switch (_context2.n) {
+  _adminLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
+    var ap, pw;
+    return _regenerator().w(function (_context3) {
+      while (1) switch (_context3.n) {
         case 0:
-          _context2.n = 1;
+          ap = adminPw();
+          if (!ap.use) {
+            _context3.n = 5;
+            break;
+          }
+          _context3.n = 1;
           return askPassword();
         case 1:
-          pw = _context2.v;
+          pw = _context3.v;
           if (!(pw === null)) {
-            _context2.n = 2;
+            _context3.n = 2;
             break;
           }
-          return _context2.a(2);
+          return _context3.a(2);
         case 2:
-          if (!(sha256(pw) !== ADMIN_PW_HASH)) {
-            _context2.n = 4;
+          if (!(sha256(pw) !== ap.hash)) {
+            _context3.n = 4;
             break;
           }
-          _context2.n = 3;
+          _context3.n = 3;
           return note("暗証番号がちがいます");
         case 3:
-          return _context2.a(2);
+          return _context3.a(2);
         case 4:
+          _context3.n = 7;
+          break;
+        case 5:
+          _context3.n = 6;
+          return ask("管理者メニューを開きますか?");
+        case 6:
+          if (_context3.v) {
+            _context3.n = 7;
+            break;
+          }
+          return _context3.a(2);
+        case 7:
           user = {
             admin: true
           };
           enterMenu();
-        case 5:
-          return _context2.a(2);
+        case 8:
+          return _context3.a(2);
       }
-    }, _callee2);
+    }, _callee3);
   }));
   return _adminLogin.apply(this, arguments);
 }
@@ -1795,7 +2006,7 @@ function questionCount(c) {
 // コースボタンにマーク(まだ/△/★)を出すか。カスタマイズで、端末の使い方に関係なく選べる
 function showMarks() {
   if (!user || user.admin) return false;
-  return settings.mark === "mark" || settings.mark !== "plain" && !settings.shared;
+  return settings.shared ? settings.markS === "mark" : settings.markP !== "plain";
 }
 function renderCourses() {
   var box = $("courseList");
@@ -1825,7 +2036,7 @@ function renderCourses() {
     box.appendChild(b);
   });
   $("btnStart").disabled = !course;
-  $("courseInfo").textContent = !course ? "" : course === "F" ? "\u30D5\u30E9\u30C3\u30B7\u30E581:81\u554F\u30921\u56DE\u305A\u3064\u3081\u304F\u308B(".concat(settings.flash === "pair" ? "ペアで○×" : "自己判断", ")") : "".concat(courseName(course), ":").concat(questionCount(course), "\u554F");
+  $("courseInfo").textContent = !course ? "" : course === "F" ? "フラッシュ81:81問を1回ずつめくる" : "".concat(courseName(course), ":").concat(questionCount(course), "\u554F");
   if (showMarks()) $("courseInfo").textContent += "  (★ノーミスでクリア △まちがいあり まだ:これから)";
 }
 
@@ -2128,23 +2339,23 @@ function skipQuestion() {
   return _skipQuestion.apply(this, arguments);
 }
 function _skipQuestion() {
-  _skipQuestion = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
+  _skipQuestion = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
     var first, ok, _qs$qi4, a, b;
-    return _regenerator().w(function (_context3) {
-      while (1) switch (_context3.n) {
+    return _regenerator().w(function (_context4) {
+      while (1) switch (_context4.n) {
         case 0:
           playing = false; // 確認中は入力を止める
           first = skipped.length === 0;
-          _context3.n = 1;
+          _context4.n = 1;
           return ask("わからない もんだいを とばしますか?" + (first ? "\n(とばすと、こんかいの きろくは ランキングに はいらないよ)" : ""), "とばす", "もどる");
         case 1:
-          ok = _context3.v;
+          ok = _context4.v;
           playing = true;
           if (ok) {
-            _context3.n = 2;
+            _context4.n = 2;
             break;
           }
-          return _context3.a(2);
+          return _context4.a(2);
         case 2:
           _qs$qi4 = _slicedToArray(qs[qi], 2), a = _qs$qi4[0], b = _qs$qi4[1];
           runQ.push({
@@ -2157,9 +2368,9 @@ function _skipQuestion() {
           qi++;
           if (qi >= qs.length) finishQuiz();else showQuestion();
         case 3:
-          return _context3.a(2);
+          return _context4.a(2);
       }
-    }, _callee3);
+    }, _callee4);
   }));
   return _skipQuestion.apply(this, arguments);
 }
@@ -2167,13 +2378,13 @@ function quitQuiz() {
   return _quitQuiz.apply(this, arguments);
 }
 function _quitQuiz() {
-  _quitQuiz = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
+  _quitQuiz = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5() {
     var pausedAt;
-    return _regenerator().w(function (_context4) {
-      while (1) switch (_context4.n) {
+    return _regenerator().w(function (_context5) {
+      while (1) switch (_context5.n) {
         case 0:
           if (!cdTimer) {
-            _context4.n = 1;
+            _context5.n = 1;
             break;
           }
           // カウントダウン中はそのままやめる
@@ -2181,35 +2392,35 @@ function _quitQuiz() {
           cdTimer = null;
           $("countdown").classList.remove("open");
           show("menu");
-          return _context4.a(2);
+          return _context5.a(2);
         case 1:
           if (playing) {
-            _context4.n = 2;
+            _context5.n = 2;
             break;
           }
-          return _context4.a(2);
+          return _context5.a(2);
         case 2:
           playing = false; // 確認中は入力を止める
           pausedAt = Date.now();
-          _context4.n = 3;
+          _context5.n = 3;
           return ask("やめますか?\n(記録はのこりません)", "やめる", "つづける");
         case 3:
-          if (!_context4.v) {
-            _context4.n = 4;
+          if (!_context5.v) {
+            _context5.n = 4;
             break;
           }
           clearInterval(timer);
           stopSpeak();
           show("menu");
-          _context4.n = 5;
+          _context5.n = 5;
           break;
         case 4:
           startTime += Date.now() - pausedAt; // 確認していた時間はタイムに入れない
           playing = true;
         case 5:
-          return _context4.a(2);
+          return _context5.a(2);
       }
-    }, _callee4);
+    }, _callee5);
   }));
   return _quitQuiz.apply(this, arguments);
 }
@@ -2558,7 +2769,7 @@ var weakY = "all",
 function showWeak() {
   weakSel = null;
   if (user.admin) {
-    $("weakTitle").textContent = "にがて表(クラス全体)";
+    $("weakTitle").textContent = "クラスのようす";
   } else {
     $("weakTitle").textContent = "にがてチェック";
   }
@@ -2639,7 +2850,7 @@ function renderWeak() {
       f.appendChild(row);
       var lg = document.createElement("div");
       lg.className = "nlegend";
-      lg.innerHTML = '番号の色(赤いマスの数):<span class="lv0">0</span><span class="lv1">1~2</span><span class="lv2">3~5</span><span class="lv3">6~</span><span class="lvn">データなし</span>';
+      lg.innerHTML = '番号の色(赤いマスの数):<span class="lv0">0</span><span class="lv1">1～2</span><span class="lv2">3～5</span><span class="lv3">6～</span><span class="lvn">データなし</span>';
       f.appendChild(lg);
     }
   }
@@ -2881,7 +3092,27 @@ function exportHist() {
   }, 1000);
 }
 
-// ===== 頑張り表(管理者) =====
+// ===== クラスのようす(管理者):とりくみ・にがての2タブ。年・組は2つのタブで共通 =====
+function classTab(t) {
+  if (t === "weak") {
+    weakY = effY;
+    weakC = effC;
+    weakN = "all";
+    showWeak();
+  } else {
+    if (weakY !== "all") effY = weakY;
+    if (weakC !== "all") effC = weakC;
+    showEffort();
+  }
+}
+// とりくみタブで番号を押す → その子の にがて
+function effToWeak(n) {
+  weakY = effY;
+  weakC = effC;
+  weakN = String(n);
+  showWeak();
+}
+// ===== とりくみ(旧がんばり表・管理者) =====
 var effY = "1",
   effC = "1",
   effSel = null;
@@ -2943,7 +3174,7 @@ function renderEffort() {
         id = k + "|" + c;
       cells += "<td class=\"".concat(cls).concat(effSel === id ? " on" : "", "\" data-id=\"").concat(id, "\">").concat(cnt || "-", "</td>");
     });
-    html += "<tr><th>".concat(i, "</th>").concat(cells, "<td class=\"e-sum\">").concat(tot, "</td><td class=\"e-sum\">").concat(stars, "</td></tr>");
+    html += "<tr><th class=\"nlink\" data-n=\"".concat(i, "\" title=\"").concat(i, "\u756A\u306E\u306B\u304C\u3066\">").concat(i, "</th>").concat(cells, "<td class=\"e-sum\">").concat(tot, "</td><td class=\"e-sum\">").concat(stars, "</td></tr>");
   };
   for (var i = 1; i <= settings.maxNo; i++) {
     _loop4();
@@ -2953,6 +3184,11 @@ function renderEffort() {
     td.onclick = function () {
       effSel = td.getAttribute("data-id");
       renderEffort();
+    };
+  });
+  document.querySelectorAll("#effTable th.nlink").forEach(function (th) {
+    th.onclick = function () {
+      return effToWeak(th.getAttribute("data-n"));
     };
   });
   if (effSel) {
@@ -2969,7 +3205,7 @@ function renderEffort() {
 
 // ===== みんなのせいせき =====
 var rankCourse = "1";
-var rankScope = "all"; // "all" = 学校全体、"1"~"6" = 学年
+var rankScope = "all"; // "all" = 学校全体、"1"～"6" = 学年
 function showRanking() {
   rankScope = user && user.y ? user.y : "all";
   renderRanking();
@@ -3381,27 +3617,27 @@ function clearAll() {
   return _clearAll.apply(this, arguments);
 }
 function _clearAll() {
-  _clearAll = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5() {
-    return _regenerator().w(function (_context5) {
-      while (1) switch (_context5.n) {
+  _clearAll = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
+    return _regenerator().w(function (_context6) {
+      while (1) switch (_context6.n) {
         case 0:
-          _context5.n = 1;
+          _context6.n = 1;
           return ask("この端末の成績をすべて消します。\nよろしいですか?");
         case 1:
-          if (_context5.v) {
-            _context5.n = 2;
+          if (_context6.v) {
+            _context6.n = 2;
             break;
           }
-          return _context5.a(2);
+          return _context6.a(2);
         case 2:
-          _context5.n = 3;
+          _context6.n = 3;
           return ask("本当に消しますか?\n(元にもどせません)", "消す", "やめる");
         case 3:
-          if (_context5.v) {
-            _context5.n = 4;
+          if (_context6.v) {
+            _context6.n = 4;
             break;
           }
-          return _context5.a(2);
+          return _context6.a(2);
         case 4:
           records = {};
           save(KEY_REC, records);
@@ -3411,13 +3647,26 @@ function _clearAll() {
           save(KEY_HIST, hist);
           note("消去しました");
         case 5:
-          return _context5.a(2);
+          return _context6.a(2);
       }
-    }, _callee5);
+    }, _callee6);
   }));
   return _clearAll.apply(this, arguments);
 } // ===== カスタマイズ =====
+// カスタマイズのタブ切り替え(最後に開いたタブを覚えておく)
+var setTabNow = "q";
+function setTab(k) {
+  setTabNow = k;
+  document.querySelectorAll("#sTabs button").forEach(function (b) {
+    return b.classList.toggle("sel", b.getAttribute("data-tab") === k);
+  });
+  document.querySelectorAll("#settings .spane").forEach(function (p) {
+    return p.classList.toggle("on", p.getAttribute("data-tab") === k);
+  });
+  $("setBtns").style.display = k === "pw" ? "none" : ""; // 管理者タブは専用の「変更する」ボタン
+}
 function showSettings() {
+  setTab(setTabNow);
   $("sRand").value = settings.rand;
   $("sAll").value = settings.all;
   $("sMaxNo").value = settings.maxNo;
@@ -3425,8 +3674,9 @@ function showSettings() {
   $("sSound").checked = settings.sound;
   $("sSpeak").checked = settings.speak;
   $("sShared").value = settings.shared ? "1" : "0";
-  $("sFlash").value = settings.flash;
-  $("sMark").value = settings.mark;
+  $("sMarkP").value = settings.markP;
+  $("sMarkS").value = settings.markS;
+  showPwState();
   $("sSlowRatio").value = settings.slowRatio;
   $("sSlowSec").value = settings.slowSec;
   $("sErrPct").value = settings.errPct;
@@ -3456,8 +3706,9 @@ function saveSettings() {
     speak: $("sSpeak").checked,
     speakMode: $("sSpeakMode").value,
     shared: $("sShared").value === "1",
-    flash: $("sFlash").value === "pair" ? "pair" : "self",
-    mark: ["mark", "plain"].indexOf($("sMark").value) >= 0 ? $("sMark").value : "auto",
+    flash: "self",
+    markP: $("sMarkP").value === "plain" ? "plain" : "mark",
+    markS: $("sMarkS").value === "mark" ? "mark" : "plain",
     slowRatio: clampNum($("sSlowRatio").value, 1, 5, 2),
     slowSec: clampNum($("sSlowSec").value, 0, 30, 5),
     errPct: clampInt($("sErrPct").value, 5, 100),
