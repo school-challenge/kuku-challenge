@@ -168,6 +168,8 @@
   table.eff td { font-size: 15px; padding: 6px 2px; border-radius: 5px; cursor: pointer; border: none; min-width: 38px; }
   table.eff td.e-none { background: #eceff3; color: #b0b8c4; }
   table.eff td.e-tri { background: #fcd9c8; } table.eff td.e-star { background: #f9df8a; font-weight: bold; }
+  table.eff td.e-cnt { background: #dbe8fb; }
+  table.eff td.e-s1 { background: #fcefc0; } table.eff td.e-s2 { background: #f9df8a; } table.eff td.e-s3 { background: #efc244; }
   table.eff td.e-sum { background: #fff; cursor: default; font-weight: bold; }
   table.eff td.on { outline: 3px solid #3b7ddd; }
   .flashpad { display: none; }
@@ -175,7 +177,9 @@
   #quiz.flash.pairmode #flashSelf, #quiz.flash:not(.pairmode) #flashPair { display: none; }
   #quiz.flash .abox, #quiz.flash .msg, #quiz.flash .pad { display: none; }
   #quiz.flash .qbox { font-size: 96px; padding: 40px 8px; margin-bottom: 14px; }
-  .flashpad button { width: 100%; height: 260px; font-size: 34px; background: #2fa66a; border-radius: 20px; }
+  body.lock { overflow: hidden; position: fixed; left: 0; right: 0; top: 0; bottom: 0; }
+  #quiz.flash, #quiz.flash button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  .flashpad button { width: 100%; height: 38vh; max-height: 260px; font-size: 34px; background: #2fa66a; border-radius: 20px; }
   .flashpad.two { display: none; }
   #quiz.flash.pairmode #flashPair { display: flex; }
   #flashPair button { width: 50%; margin: 0 5px; font-size: 96px; }
@@ -208,7 +212,7 @@ window.onerror = function (msg, src, line) {
     <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
     <button class="big" id="btnLogin" onclick="doLogin()">ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.28 (2026-12-15)</div>
+  <div class="footer">© 2026 muro | v0.30 (2026-12-16)</div>
 </div>
 
 <!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
@@ -346,8 +350,10 @@ window.onerror = function (msg, src, line) {
     <div class="legend">
       <span><i style="background:#eceff3"></i>まだ</span>
       <span><i style="background:#fcd9c8"></i>△ まちがい・スキップあり</span>
-      <span><i style="background:#f9df8a"></i>★ ノーミスでクリア</span>
-      <span>マスの数字=取り組み回数</span>
+      <span><i style="background:#fcefc0"></i>★</span>
+      <span><i style="background:#f9df8a"></i>★★</span>
+      <span><i style="background:#efc244"></i>★★★(ノーミスの回数)</span>
+      <span>マスの数字=取り組み回数(F81は回数のみ)</span>
       <span>番号を押すと その子の にがてを表示</span>
     </div>
     <div class="eff-scroll" id="effScroll"><table class="eff" id="effTable"></table></div>
@@ -1519,6 +1525,41 @@ function allHist() {
   });
   return out;
 }
+// ★の数(ノーミスでクリアした回数。最大3。フラッシュ81は★を出さない)
+// 端末ごとに「成績の記録」と「実施ごとの記録(複数端末分)」の多い方を使って合計する
+function perfectHistMap() {
+  var m = {};
+  Object.keys(hist).forEach(function (dev) {
+    return Object.keys(hist[dev]).forEach(function (id) {
+      var e = hist[dev][id];
+      if (e.m === 0 && e.s === 0) {
+        var k = e.k + "|" + e.c + "|" + dev;
+        m[k] = (m[k] || 0) + 1;
+      }
+    });
+  });
+  return m;
+}
+function starCount(key, c, phm) {
+  phm = phm || perfectHistMap();
+  var rec = records[key] && records[key][c],
+    devs = {};
+  if (rec && rec.dev) Object.keys(rec.dev).forEach(function (d) {
+    return devs[d] = rec.dev[d].perfect || 0;
+  });
+  Object.keys(phm).forEach(function (k) {
+    var p = k.split("|");
+    if (p[0] === key && p[1] === c) devs[p[2]] = Math.max(devs[p[2]] || 0, phm[k]);
+  });
+  var n = 0;
+  Object.keys(devs).forEach(function (d) {
+    return n += devs[d];
+  });
+  return c === "F" ? 0 : Math.min(n, 3); // フラッシュ81は★なし
+}
+function starText(n) {
+  return n >= 3 ? "★★★" : n === 2 ? "★★" : "★";
+}
 // 全端末分をまとめた成績
 function summary(rec) {
   if (!rec || !rec.dev) return null;
@@ -1576,6 +1617,10 @@ function show(id) {
     return s.classList.remove("active");
   });
   $(id).classList.add("active");
+  // フラッシュ81の間は画面を固定(タップの指の動きで画面がスクロールして問題が隠れないように)
+  var lock = id === "quiz" && course === "F";
+  document.body.classList.toggle("lock", lock);
+  if (lock) window.scrollTo(0, 0);
   // すみのアイコンはログイン画面とメニュー画面だけに表示
   if (id === "menu" && user && !user.admin) renderCourses(); // マークを最新に
   var corner = id === "login" || id === "menu";
@@ -2011,22 +2056,28 @@ function showMarks() {
 function renderCourses() {
   var box = $("courseList");
   box.innerHTML = "";
+  var phm = showMarks() ? perfectHistMap() : null;
   COURSES.forEach(function (c) {
     var b = document.createElement("button");
     b.className = "course" + (c === "R" ? " rand" : c === "F" ? " flash" : "") + (c === course ? " sel" : "");
     b.textContent = courseName(c);
     // 取り組み状況のマーク(まだ / △ミスあり / ★ノーミスでクリアしたことがある)
-    if (showMarks()) {
+    if (showMarks() && c === "F") {
+      // フラッシュ81:マークは常に「-」(ベストタイムだけ表示)
       var x = summary(records[user.key] && records[user.key][c]);
-      if (!x || !x.count) {
+      b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">-</span>") + (x && x.best != null ? "<small>".concat(fmt(x.best), "</small>") : "");
+    } else if (showMarks()) {
+      var stars = starCount(user.key, c, phm);
+      var _x = summary(records[user.key] && records[user.key][c]);
+      if (!_x || !_x.count) {
         b.className += " todo";
         b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">\u307E\u3060</span>");
-      } else if (x.perfect > 0) {
+      } else if (stars > 0) {
         b.className += " star";
-        b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">\u2605</span><small>").concat(x.best != null ? fmt(x.best) : "", "</small>");
+        b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">").concat(starText(stars), "</span><small>").concat(_x.best != null ? fmt(_x.best) : "", "</small>");
       } else {
         b.className += " tri";
-        b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">\u25B3</span><small>").concat(x.best != null ? fmt(x.best) : "", "</small>");
+        b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">\u25B3</span><small>").concat(_x.best != null ? fmt(_x.best) : "", "</small>");
       }
     }
     b.onclick = function () {
@@ -2037,7 +2088,7 @@ function renderCourses() {
   });
   $("btnStart").disabled = !course;
   $("courseInfo").textContent = !course ? "" : course === "F" ? "フラッシュ81:81問を1回ずつめくる" : "".concat(courseName(course), ":").concat(questionCount(course), "\u554F");
-  if (showMarks()) $("courseInfo").textContent += "  (★ノーミスでクリア △まちがいあり まだ:これから)";
+  if (showMarks()) $("courseInfo").textContent += "  (★=ノーミスの回数 3回で★★★ △まちがいあり まだ:これから)";
 }
 
 // ===== 問題作成 =====
@@ -3151,11 +3202,8 @@ function renderEffort() {
   mk(settings.maxClass, effC, "組", function (v) {
     effC = v;
   });
-  // ノーミスでクリアした記録(履歴から。複数端末の分も含む)
-  var perfect = {};
-  allHist().forEach(function (e) {
-    if (e.m === 0 && e.s === 0) perfect[e.k + "|" + e.c] = true;
-  });
+  // ★の数(ノーミスの回数。成績の記録と実施ごとの記録から)
+  var phm = perfectHistMap();
   var html = "<tr><th>番号</th>" + COURSES.map(function (c) {
     return "<th>".concat(c === "R" ? "ラ" : c === "F" ? "F81" : c + "の段", "</th>");
   }).join("") + "<th>合計</th><th>★</th></tr>";
@@ -3167,10 +3215,10 @@ function renderEffort() {
     COURSES.forEach(function (c) {
       var x = summary(records[k] && records[k][c]);
       var cnt = x ? x.count : 0,
-        star = x && x.perfect > 0 || perfect[k + "|" + c];
+        sn = cnt ? starCount(k, c, phm) : 0;
       tot += cnt;
-      if (cnt && star) stars++;
-      var cls = !cnt ? "e-none" : star ? "e-star" : "e-tri",
+      if (cnt && sn) stars++;
+      var cls = !cnt ? "e-none" : c === "F" ? "e-cnt" : sn ? "e-star e-s" + sn : "e-tri",
         id = k + "|" + c;
       cells += "<td class=\"".concat(cls).concat(effSel === id ? " on" : "", "\" data-id=\"").concat(id, "\">").concat(cnt || "-", "</td>");
     });
@@ -3198,8 +3246,8 @@ function renderEffort() {
       c = _effSel$split2[1],
       p = k.split("-"),
       x = summary(records[k] && records[k][c]);
-    var star = x && x.perfect > 0 || perfect[effSel];
-    $("effDetail").innerHTML = "".concat(p[0], "\u5E74").concat(p[1], "\u7D44 ").concat(p[2], "\u756A ").concat(courseName(c), "<br>") + (!x || !x.count ? "まだ 取り組んでいません" : "".concat(x.count, "\u56DE / \u30D9\u30B9\u30C8 ").concat(x.best != null ? x.best.toFixed(1) + "秒" : "-", " / ").concat(star ? "★ノーミスでクリア" : "△ まだノーミスなし") + (x.lastDate ? " / \u6700\u5F8C\u306E\u5B9F\u65BD ".concat(fmtDate(x.lastDate)) : ""));
+    var sn = starCount(k, c, phm);
+    $("effDetail").innerHTML = "".concat(p[0], "\u5E74").concat(p[1], "\u7D44 ").concat(p[2], "\u756A ").concat(courseName(c), "<br>") + (!x || !x.count ? "まだ 取り組んでいません" : "".concat(x.count, "\u56DE / \u30D9\u30B9\u30C8 ").concat(x.best != null ? x.best.toFixed(1) + "秒" : "-", " / ").concat(c === "F" ? "フラッシュ81(★なし)" : sn ? starText(sn) + (sn >= 3 ? " ノーミス3回以上" : " \u30CE\u30FC\u30DF\u30B9".concat(sn, "\u56DE")) : "△ まだノーミスなし") + (x.lastDate ? " / \u6700\u5F8C\u306E\u5B9F\u65BD ".concat(fmtDate(x.lastDate)) : ""));
   } else $("effDetail").textContent = "マスを おすと くわしく みられるよ";
 }
 
@@ -3729,6 +3777,12 @@ function resetSettings() {
   renderLogin();
 }
 
+// フラッシュ81の間は、指を動かしてもスクロールさせない
+document.addEventListener("touchmove", function (e) {
+  if (document.body.classList.contains("lock")) e.preventDefault();
+}, {
+  passive: false
+});
 // ===== 起動時 =====
 renderLogin();
 show("login");
