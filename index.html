@@ -212,7 +212,7 @@ window.onerror = function (msg, src, line) {
     <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
     <button class="big" id="btnLogin" onclick="doLogin()">ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.30 (2026-12-16)</div>
+  <div class="footer">© 2026 muro | v0.31 (2026-12-17)</div>
 </div>
 
 <!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
@@ -241,6 +241,7 @@ window.onerror = function (msg, src, line) {
     <button class="sub student-only personal-mode" onclick="showWeak()">にがてチェック</button>
     <button class="sub admin-only" onclick="showEffort()">クラスのようす(とりくみ・にがて)</button>
     <button class="sub admin-only" onclick="showHist()">実施結果の一覧</button>
+    <button class="sub admin-only" id="btnSync" onclick="syncDrive()">ドライブと同期</button>
     <button class="sub admin-only" onclick="showCsv()">成績の移入/移出</button>
     <button class="sub admin-only" onclick="showSettings()">カスタマイズ</button>
   </div>
@@ -534,6 +535,14 @@ window.onerror = function (msg, src, line) {
     <button class="big" onclick="savePassword()">暗証番号を変更する</button>
     <p class="info" style="text-align:left">暗証番号はこの端末だけに保存されます。ほかのタブの「保存」「初期値にもどす」では変わりません。忘れると管理者メニューを開けなくなるので、控えておいてください。</p>
     <div class="info" id="pwMsg"></div>
+    <h2 style="margin-top:24px">ドライブと同期(Google スプレッドシート)</h2>
+    <label>同期先URL(Apps Script のウェブアプリのURL。…/exec で終わるもの)</label>
+    <input type="text" id="sSyncUrl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;font-size:14px;padding:10px;border:2px solid #c9d3e0;border-radius:10px;box-sizing:border-box">
+    <label>合言葉</label>
+    <input type="password" id="sSyncPass" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="big" onclick="saveSync()">同期先を保存する</button>
+    <p class="info" style="text-align:left">保存すると、管理者メニューの「ドライブと同期」で、この端末の成績を送り、全端末分の成績を受け取ります。空にして保存すると、同期をやめます。</p>
+    <div class="info" id="syncMsg"></div>
     </div>
     <div id="setBtns">
     <p class="info" style="text-align:left">「保存」で、すべてのタブの内容を まとめて保存します。</p>
@@ -1806,6 +1815,135 @@ function _savePassword() {
     }, _callee);
   }));
   return _savePassword.apply(this, arguments);
+} // ===== ドライブと同期(Apps Script 経由で Google スプレッドシートとやり取り) =====
+var KEY_SYNC = "kuku_sync"; // {url, pass}。カスタマイズの「保存」「初期値にもどす」では変わらない
+function syncConf() {
+  var v = load(KEY_SYNC, null);
+  return v && /^https:\/\/\S+$/.test(v.url || "") && v.pass ? v : null;
+}
+function showSyncState() {
+  var v = load(KEY_SYNC, null) || {};
+  $("sSyncUrl").value = v.url || "";
+  $("sSyncPass").value = v.pass || "";
+  $("syncMsg").textContent = "";
+}
+function saveSync() {
+  var url = $("sSyncUrl").value.trim(),
+    pass = $("sSyncPass").value.trim();
+  if (!url && !pass) {
+    save(KEY_SYNC, null);
+    $("syncMsg").textContent = "同期をやめました";
+    renderSyncBtn();
+    return;
+  }
+  if (!/^https:\/\/\S+$/.test(url)) {
+    $("syncMsg").textContent = "URLは https:// で始まるものを入れてください";
+    return;
+  }
+  if (!pass) {
+    $("syncMsg").textContent = "合言葉を入れてください";
+    return;
+  }
+  save(KEY_SYNC, {
+    url: url,
+    pass: pass
+  });
+  $("syncMsg").textContent = "同期先を保存しました";
+  renderSyncBtn();
+}
+function renderSyncBtn() {
+  var b = $("btnSync");
+  if (!b) return;
+  b.style.display = user && user.admin && syncConf() ? "" : "none";
+}
+// 送信(POST)。text/plain で送るので、どのブラウザでも事前確認なしで送れる
+function syncPost(url, body) {
+  return new Promise(function (resolve, reject) {
+    var x = new XMLHttpRequest();
+    x.open("POST", url, true);
+    x.setRequestHeader("Content-Type", "text/plain;charset=utf-8");
+    x.timeout = 60000;
+    x.onload = function () {
+      var j = null;
+      try {
+        j = JSON.parse(x.responseText);
+      } catch (e) {}
+      if (x.status >= 200 && x.status < 300 && j) resolve(j);else reject(new Error("同期先から正しい返事がありませんでした(URLを確かめてください)"));
+    };
+    x.onerror = function () {
+      return reject(new Error("同期先に接続できませんでした(ネットにつながっているか確かめてください)"));
+    };
+    x.ontimeout = function () {
+      return reject(new Error("時間内に返事がありませんでした。もう一度試してください"));
+    };
+    x.send(body);
+  });
+}
+function syncDrive() {
+  return _syncDrive.apply(this, arguments);
+}
+function _syncDrive() {
+  _syncDrive = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2() {
+    var cf, b, label, csv, res, got, _t;
+    return _regenerator().w(function (_context2) {
+      while (1) switch (_context2.p = _context2.n) {
+        case 0:
+          cf = syncConf();
+          if (cf) {
+            _context2.n = 2;
+            break;
+          }
+          _context2.n = 1;
+          return note("カスタマイズの「管理者」タブで、同期先URLと合言葉を設定してください");
+        case 1:
+          return _context2.a(2);
+        case 2:
+          b = $("btnSync"), label = b.textContent;
+          b.disabled = true;
+          b.textContent = "同期中…";
+          _context2.p = 3;
+          csv = csvLines(null).join("\r\n");
+          _context2.n = 4;
+          return syncPost(cf.url, JSON.stringify({
+            action: "sync",
+            pass: cf.pass,
+            dev: DEVICE_ID,
+            csv: csv
+          }));
+        case 4:
+          res = _context2.v;
+          if (res.ok) {
+            _context2.n = 5;
+            break;
+          }
+          throw new Error(res.error || "同期できませんでした");
+        case 5:
+          got = importText(String(res.csv || ""));
+          try {
+            localStorage.setItem(KEY_EXP, new Date().toISOString());
+          } catch (e) {}
+          renderExportInfo();
+          _context2.n = 6;
+          return note("\u540C\u671F\u3057\u307E\u3057\u305F\n\u9001\u3063\u305F\u5206:\u65B0\u3057\u304F\u5897\u3048\u305F\u30FB\u66F4\u65B0\u3057\u305F ".concat(res.changed, "\u4EF6\n\u53D7\u3051\u53D6\u3063\u305F\u5206:\u6210\u7E3E ").concat(got.ok, "\u4EF6\u30FB\u306B\u304C\u3066 ").concat(got.qn, "\u4EF6\u30FB\u5B9F\u65BD\u8A18\u9332 ").concat(got.hn, "\u4EF6"));
+        case 6:
+          _context2.n = 8;
+          break;
+        case 7:
+          _context2.p = 7;
+          _t = _context2.v;
+          _context2.n = 8;
+          return note("同期できませんでした:" + (_t && _t.message ? _t.message : _t));
+        case 8:
+          _context2.p = 8;
+          b.disabled = false;
+          b.textContent = label;
+          return _context2.f(8);
+        case 9:
+          return _context2.a(2);
+      }
+    }, _callee2, null, [[3, 7, 8, 9]]);
+  }));
+  return _syncDrive.apply(this, arguments);
 }
 function sha256(str) {
   // 小さなSHA-256(どの環境でも同じように動くよう自前で計算)
@@ -1902,14 +2040,14 @@ function doLogin() {
   return _doLogin.apply(this, arguments);
 }
 function _doLogin() {
-  _doLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2() {
+  _doLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
     var y, c, n, _miss;
-    return _regenerator().w(function (_context2) {
-      while (1) switch (_context2.n) {
+    return _regenerator().w(function (_context3) {
+      while (1) switch (_context3.n) {
         case 0:
           y = pick.y, c = pick.c, n = pick.n;
           if (!(!y || !c || !n)) {
-            _context2.n = 1;
+            _context3.n = 1;
             break;
           }
           // えらんでいない所を赤くして知らせる
@@ -1930,16 +2068,16 @@ function _doLogin() {
             }, 2500);
           });
           note("".concat(_miss.join("・"), "\u3092 \u3048\u3089\u3093\u3067\u306D"));
-          return _context2.a(2);
+          return _context3.a(2);
         case 1:
-          _context2.n = 2;
+          _context3.n = 2;
           return ask("".concat(y, "\u5E74").concat(c, "\u7D44 ").concat(n, "\u756A \u3067\u3044\u3044\u3067\u3059\u304B?"));
         case 2:
-          if (_context2.v) {
-            _context2.n = 3;
+          if (_context3.v) {
+            _context3.n = 3;
             break;
           }
-          return _context2.a(2);
+          return _context3.a(2);
         case 3:
           user = {
             y: y,
@@ -1955,9 +2093,9 @@ function _doLogin() {
           } // 次回「すぐ始める」用
           enterMenu();
         case 4:
-          return _context2.a(2);
+          return _context3.a(2);
       }
-    }, _callee2);
+    }, _callee3);
   }));
   return _doLogin.apply(this, arguments);
 } // 歯車マーク:暗証番号を入れると管理者になる
@@ -1965,55 +2103,55 @@ function adminLogin() {
   return _adminLogin.apply(this, arguments);
 }
 function _adminLogin() {
-  _adminLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
+  _adminLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
     var ap, pw;
-    return _regenerator().w(function (_context3) {
-      while (1) switch (_context3.n) {
+    return _regenerator().w(function (_context4) {
+      while (1) switch (_context4.n) {
         case 0:
           ap = adminPw();
           if (!ap.use) {
-            _context3.n = 5;
+            _context4.n = 5;
             break;
           }
-          _context3.n = 1;
+          _context4.n = 1;
           return askPassword();
         case 1:
-          pw = _context3.v;
+          pw = _context4.v;
           if (!(pw === null)) {
-            _context3.n = 2;
+            _context4.n = 2;
             break;
           }
-          return _context3.a(2);
+          return _context4.a(2);
         case 2:
           if (!(sha256(pw) !== ap.hash)) {
-            _context3.n = 4;
+            _context4.n = 4;
             break;
           }
-          _context3.n = 3;
+          _context4.n = 3;
           return note("暗証番号がちがいます");
         case 3:
-          return _context3.a(2);
+          return _context4.a(2);
         case 4:
-          _context3.n = 7;
+          _context4.n = 7;
           break;
         case 5:
-          _context3.n = 6;
+          _context4.n = 6;
           return ask("管理者メニューを開きますか?");
         case 6:
-          if (_context3.v) {
-            _context3.n = 7;
+          if (_context4.v) {
+            _context4.n = 7;
             break;
           }
-          return _context3.a(2);
+          return _context4.a(2);
         case 7:
           user = {
             admin: true
           };
           enterMenu();
         case 8:
-          return _context3.a(2);
+          return _context4.a(2);
       }
-    }, _callee3);
+    }, _callee4);
   }));
   return _adminLogin.apply(this, arguments);
 }
@@ -2022,6 +2160,7 @@ function enterMenu() {
   document.querySelectorAll(".admin-only").forEach(function (el) {
     return el.style.display = user.admin ? "" : "none";
   });
+  renderSyncBtn(); // 同期先が設定されているときだけ「ドライブと同期」を出す
   document.querySelectorAll(".student-only").forEach(function (el) {
     return el.style.display = user.admin ? "none" : "";
   });
@@ -2390,23 +2529,23 @@ function skipQuestion() {
   return _skipQuestion.apply(this, arguments);
 }
 function _skipQuestion() {
-  _skipQuestion = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
+  _skipQuestion = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5() {
     var first, ok, _qs$qi4, a, b;
-    return _regenerator().w(function (_context4) {
-      while (1) switch (_context4.n) {
+    return _regenerator().w(function (_context5) {
+      while (1) switch (_context5.n) {
         case 0:
           playing = false; // 確認中は入力を止める
           first = skipped.length === 0;
-          _context4.n = 1;
+          _context5.n = 1;
           return ask("わからない もんだいを とばしますか?" + (first ? "\n(とばすと、こんかいの きろくは ランキングに はいらないよ)" : ""), "とばす", "もどる");
         case 1:
-          ok = _context4.v;
+          ok = _context5.v;
           playing = true;
           if (ok) {
-            _context4.n = 2;
+            _context5.n = 2;
             break;
           }
-          return _context4.a(2);
+          return _context5.a(2);
         case 2:
           _qs$qi4 = _slicedToArray(qs[qi], 2), a = _qs$qi4[0], b = _qs$qi4[1];
           runQ.push({
@@ -2419,9 +2558,9 @@ function _skipQuestion() {
           qi++;
           if (qi >= qs.length) finishQuiz();else showQuestion();
         case 3:
-          return _context4.a(2);
+          return _context5.a(2);
       }
-    }, _callee4);
+    }, _callee5);
   }));
   return _skipQuestion.apply(this, arguments);
 }
@@ -2429,13 +2568,13 @@ function quitQuiz() {
   return _quitQuiz.apply(this, arguments);
 }
 function _quitQuiz() {
-  _quitQuiz = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5() {
+  _quitQuiz = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
     var pausedAt;
-    return _regenerator().w(function (_context5) {
-      while (1) switch (_context5.n) {
+    return _regenerator().w(function (_context6) {
+      while (1) switch (_context6.n) {
         case 0:
           if (!cdTimer) {
-            _context5.n = 1;
+            _context6.n = 1;
             break;
           }
           // カウントダウン中はそのままやめる
@@ -2443,35 +2582,35 @@ function _quitQuiz() {
           cdTimer = null;
           $("countdown").classList.remove("open");
           show("menu");
-          return _context5.a(2);
+          return _context6.a(2);
         case 1:
           if (playing) {
-            _context5.n = 2;
+            _context6.n = 2;
             break;
           }
-          return _context5.a(2);
+          return _context6.a(2);
         case 2:
           playing = false; // 確認中は入力を止める
           pausedAt = Date.now();
-          _context5.n = 3;
+          _context6.n = 3;
           return ask("やめますか?\n(記録はのこりません)", "やめる", "つづける");
         case 3:
-          if (!_context5.v) {
-            _context5.n = 4;
+          if (!_context6.v) {
+            _context6.n = 4;
             break;
           }
           clearInterval(timer);
           stopSpeak();
           show("menu");
-          _context5.n = 5;
+          _context6.n = 5;
           break;
         case 4:
           startTime += Date.now() - pausedAt; // 確認していた時間はタイムに入れない
           playing = true;
         case 5:
-          return _context5.a(2);
+          return _context6.a(2);
       }
-    }, _callee5);
+    }, _callee6);
   }));
   return _quitQuiz.apply(this, arguments);
 }
@@ -3665,27 +3804,27 @@ function clearAll() {
   return _clearAll.apply(this, arguments);
 }
 function _clearAll() {
-  _clearAll = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
-    return _regenerator().w(function (_context6) {
-      while (1) switch (_context6.n) {
+  _clearAll = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee7() {
+    return _regenerator().w(function (_context7) {
+      while (1) switch (_context7.n) {
         case 0:
-          _context6.n = 1;
+          _context7.n = 1;
           return ask("この端末の成績をすべて消します。\nよろしいですか?");
         case 1:
-          if (_context6.v) {
-            _context6.n = 2;
+          if (_context7.v) {
+            _context7.n = 2;
             break;
           }
-          return _context6.a(2);
+          return _context7.a(2);
         case 2:
-          _context6.n = 3;
+          _context7.n = 3;
           return ask("本当に消しますか?\n(元にもどせません)", "消す", "やめる");
         case 3:
-          if (_context6.v) {
-            _context6.n = 4;
+          if (_context7.v) {
+            _context7.n = 4;
             break;
           }
-          return _context6.a(2);
+          return _context7.a(2);
         case 4:
           records = {};
           save(KEY_REC, records);
@@ -3695,9 +3834,9 @@ function _clearAll() {
           save(KEY_HIST, hist);
           note("消去しました");
         case 5:
-          return _context6.a(2);
+          return _context7.a(2);
       }
-    }, _callee6);
+    }, _callee7);
   }));
   return _clearAll.apply(this, arguments);
 } // ===== カスタマイズ =====
@@ -3725,6 +3864,7 @@ function showSettings() {
   $("sMarkP").value = settings.markP;
   $("sMarkS").value = settings.markS;
   showPwState();
+  showSyncState();
   $("sSlowRatio").value = settings.slowRatio;
   $("sSlowSec").value = settings.slowSec;
   $("sErrPct").value = settings.errPct;
