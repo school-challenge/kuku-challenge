@@ -70,6 +70,18 @@
   .abox { background: #fffbe6; border: 3px solid #f0c541; border-radius: 16px; text-align: center; font-size: 48px; font-weight: bold; height: 80px; line-height: 74px; margin: 12px 0; }
   .abox.ng { background: #ffe6e6; border-color: #d9534f; animation: shake .3s; }
   @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  .game { display: none; align-items: center; margin: -2px 0 8px; }
+  #quiz.gameon .game { display: flex; }
+  .hp { flex: 1; position: relative; height: 26px; background: #e9edf2; border: 2px solid #c9d3e0; border-radius: 13px; overflow: hidden; }
+  .hpfill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #3cb371; transition: width .1s linear, background-color .3s; }
+  .hpfill.mid { background: #f4a261; }
+  .hpfill.low { background: #e63946; }
+  .hptext { position: relative; display: block; text-align: center; font-size: 15px; line-height: 22px; font-weight: bold; color: #223; }
+  .potbtn { margin-left: 8px; padding: 6px 10px; font-size: 16px; background: #7b4fc9; color: #fff; white-space: nowrap; }
+  .potbtn:disabled { background: #c7bddb; }
+  .gmsg { text-align: center; font-size: 16px; color: #7b4fc9; font-weight: bold; min-height: 20px; margin: -4px 0 4px; }
+  #quiz:not(.gameon) .gmsg { display: none; }
+  .course .pot { display: block; font-size: 12px; font-weight: normal; color: #7b4fc9; }
   .msg { text-align: center; font-size: 20px; height: 28px; color: #d9534f; font-weight: bold; }
   .pad { display: flex; flex-wrap: wrap; margin: -5px; }
   .pad > button { width: calc(33.333% - 10px); margin: 5px; }
@@ -193,6 +205,9 @@
 <script>
 // エラーが起きたら画面下に表示(iPadなどで原因を調べるため)
 window.onerror = function (msg, src, line) {
+  // 「Script error.(行 0)」は、Safari の共有メニューや拡張機能など、アプリ以外のスクリプトのエラー。
+  // 中身が分からず、アプリの動作にも影響しないので表示しない
+  if (!line || /^Script error/i.test(String(msg))) return true;
   var b = document.getElementById("errBox");
   if (b) { b.style.display = "block"; b.textContent = "エラー: " + msg + " (行 " + line + ")"; }
 };
@@ -212,7 +227,7 @@ window.onerror = function (msg, src, line) {
     <label>番号(ばんごう)</label><div class="pick nums" id="pkNo"></div>
     <button class="big" id="btnLogin" onclick="doLogin()">ログイン</button>
   </div>
-  <div class="footer">© 2026 muro | v0.31 (2026-12-17)</div>
+  <div class="footer">© 2026 muro | v0.34 (2026-12-25)</div>
 </div>
 
 <!-- 画面すみのアイコン(自分の記録の移出・管理者) -->
@@ -250,6 +265,8 @@ window.onerror = function (msg, src, line) {
 <!-- 問題&解答画面 -->
 <div id="quiz" class="screen">
   <div class="top"><span id="qCourse"></span><span id="qProgress"></span><span>⏱ <b id="qTime">0.0</b>秒</span></div>
+  <div class="game"><div class="hp"><div class="hpfill" id="hpFill"></div><span class="hptext" id="hpText"></span></div><button class="potbtn" id="potBtn" onclick="usePotion()">🧪×0</button></div>
+  <div class="gmsg" id="gMsg"></div>
   <div class="qbox" id="qText"></div>
   <div class="abox" id="aBox"></div>
   <div class="msg" id="qMsg"></div>
@@ -500,6 +517,16 @@ window.onerror = function (msg, src, line) {
       <option value="plain">マークなし(コース名だけ)</option>
     </select>
     <p class="info" style="text-align:left">初期値:個人端末=マークあり、共有端末=マークなし。</p>
+    <h2 style="margin-top:20px">★チャレンジ(マークありのとき・1～9の段とランダム)</h2>
+    <div class="row3">
+      <div><label>★の制限時間(秒)</label><input type="number" id="sStar1" min="10" max="999" step="1"></div>
+      <div><label>★★の制限時間(秒)</label><input type="number" id="sStar2" min="10" max="999" step="1"></div>
+    </div>
+    <div class="row3">
+      <div><label>★★★の制限時間(秒)</label><input type="number" id="sStar3" min="10" max="999" step="1"></div>
+      <div><label>ポーション1こで のびる秒</label><input type="number" id="sPotionSec" min="1" max="120" step="1"></div>
+    </div>
+    <p class="info" style="text-align:left">ノーミスで制限時間内なら★が1つ上がります(★→★★→★★★の順)。ノーミス1回でポーション1こ(そのコースだけで使えます)。解答中に使うと制限時間がのびます。初期値:135・90・45秒、10秒。変えると、これまでの記録から★を計算し直します。</p>
     <h2 style="margin-top:20px">にがてチェックの判定(赤=まちがいが おおい)</h2>
     <label>まちがい・スキップの割合が何%以上(5～100)</label><input type="number" id="sErrPct" min="5" max="100" step="5">
     <p class="info" style="text-align:left">その問題で、まちがいとスキップの回数が全体の回数のこの割合以上なら赤になります(初期値:20%)。</p>
@@ -1384,6 +1411,10 @@ var DEFAULT_SET = {
   slowRatio: 2,
   slowSec: 5,
   errPct: 20,
+  star1: 135,
+  star2: 90,
+  star3: 45,
+  potionSec: 10,
   ver: 2
 };
 var COURSES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "R", "F"]; // F=フラッシュ81(めくり方式)
@@ -1519,7 +1550,14 @@ function addHist(dev, e) {
   dev = normId(dev);
   var m = hist[dev] = hist[dev] || {},
     id = e.d + "|" + e.k + "|" + e.c;
-  if (m[id]) return false;
+  if (m[id]) {
+    // 同じ記録:ポーション使用数だけ、あとから分かった値で補う(v0.32以前のCSVには無い)
+    if ((e.p || 0) > (m[id].p || 0)) {
+      m[id].p = e.p;
+      return true;
+    }
+    return false;
+  }
   m[id] = e;
   return true;
 }
@@ -1534,37 +1572,51 @@ function allHist() {
   });
   return out;
 }
-// ★の数(ノーミスでクリアした回数。最大3。フラッシュ81は★を出さない)
-// 端末ごとに「成績の記録」と「実施ごとの記録(複数端末分)」の多い方を使って合計する
-function perfectHistMap() {
-  var m = {};
-  Object.keys(hist).forEach(function (dev) {
-    return Object.keys(hist[dev]).forEach(function (id) {
-      var e = hist[dev][id];
+// ★とポーション(v0.33)。実施ごとの記録を古い順にたどって決める(どの端末でも同じ結果になる)
+// ・★の段階:ノーミスで「いまの段階の制限時間+ポーション延長」以内なら1つ上がる(★→★★→★★★)
+// ・ポーション:ノーミス1回で1こ。そのコースの中だけで使える。残り = ノーミスの回数 − 使った数
+// ・フラッシュ81は対象外
+function starLimit(lv) {
+  return [settings.star1, settings.star2, settings.star3][lv];
+}
+function gameMap() {
+  var by = {},
+    out = {};
+  allHist().forEach(function (e) {
+    if (e.c === "F") return;
+    var id = e.k + "|" + e.c;
+    (by[id] = by[id] || []).push(e);
+  });
+  Object.keys(by).forEach(function (id) {
+    var lv = 0,
+      got = 0,
+      used = 0;
+    by[id].sort(function (x, y) {
+      return x.d < y.d ? -1 : x.d > y.d ? 1 : 0;
+    }).forEach(function (e) {
+      var p = e.p || 0;
+      used += p;
       if (e.m === 0 && e.s === 0) {
-        var k = e.k + "|" + e.c + "|" + dev;
-        m[k] = (m[k] || 0) + 1;
+        got++;
+        if (lv < 3 && e.t <= starLimit(lv) + p * settings.potionSec) lv++;
       }
     });
+    out[id] = {
+      lv: lv,
+      pot: Math.max(0, got - used),
+      got: got,
+      used: used
+    };
   });
-  return m;
+  return out;
 }
-function starCount(key, c, phm) {
-  phm = phm || perfectHistMap();
-  var rec = records[key] && records[key][c],
-    devs = {};
-  if (rec && rec.dev) Object.keys(rec.dev).forEach(function (d) {
-    return devs[d] = rec.dev[d].perfect || 0;
-  });
-  Object.keys(phm).forEach(function (k) {
-    var p = k.split("|");
-    if (p[0] === key && p[1] === c) devs[p[2]] = Math.max(devs[p[2]] || 0, phm[k]);
-  });
-  var n = 0;
-  Object.keys(devs).forEach(function (d) {
-    return n += devs[d];
-  });
-  return c === "F" ? 0 : Math.min(n, 3); // フラッシュ81は★なし
+function gameOf(key, c, gm) {
+  return (gm || gameMap())[key + "|" + c] || {
+    lv: 0,
+    pot: 0,
+    got: 0,
+    used: 0
+  };
 }
 function starText(n) {
   return n >= 3 ? "★★★" : n === 2 ? "★★" : "★";
@@ -2195,7 +2247,7 @@ function showMarks() {
 function renderCourses() {
   var box = $("courseList");
   box.innerHTML = "";
-  var phm = showMarks() ? perfectHistMap() : null;
+  var gm = showMarks() ? gameMap() : null;
   COURSES.forEach(function (c) {
     var b = document.createElement("button");
     b.className = "course" + (c === "R" ? " rand" : c === "F" ? " flash" : "") + (c === course ? " sel" : "");
@@ -2206,17 +2258,19 @@ function renderCourses() {
       var x = summary(records[user.key] && records[user.key][c]);
       b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">-</span>") + (x && x.best != null ? "<small>".concat(fmt(x.best), "</small>") : "");
     } else if (showMarks()) {
-      var stars = starCount(user.key, c, phm);
+      var g = gameOf(user.key, c, gm),
+        stars = g.lv,
+        pot = g.pot ? "<span class=\"pot\">\uD83E\uDDEA".concat(g.pot, "</span>") : "";
       var _x = summary(records[user.key] && records[user.key][c]);
       if (!_x || !_x.count) {
         b.className += " todo";
         b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">\u307E\u3060</span>");
       } else if (stars > 0) {
         b.className += " star";
-        b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">").concat(starText(stars), "</span><small>").concat(_x.best != null ? fmt(_x.best) : "", "</small>");
+        b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">").concat(starText(stars), "</span><small>").concat(_x.best != null ? fmt(_x.best) : "", "</small>").concat(pot);
       } else {
         b.className += " tri";
-        b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">\u25B3</span><small>").concat(_x.best != null ? fmt(_x.best) : "", "</small>");
+        b.innerHTML = "".concat(courseName(c), "<span class=\"mark\">").concat(g.got ? "☆" : "△", "</span><small>").concat(_x.best != null ? fmt(_x.best) : "", "</small>").concat(pot);
       }
     }
     b.onclick = function () {
@@ -2227,7 +2281,10 @@ function renderCourses() {
   });
   $("btnStart").disabled = !course;
   $("courseInfo").textContent = !course ? "" : course === "F" ? "フラッシュ81:81問を1回ずつめくる" : "".concat(courseName(course), ":").concat(questionCount(course), "\u554F");
-  if (showMarks()) $("courseInfo").textContent += "  (★=ノーミスの回数 3回で★★★ △まちがいあり まだ:これから)";
+  if (showMarks() && course && course !== "F") {
+    var g = gameOf(user.key, course);
+    $("courseInfo").textContent += g.lv >= 3 ? "  ★★★ たっせい!" : "  \u3064\u304E\u306E\u2605:\u30CE\u30FC\u30DF\u30B9\u3067 ".concat(starLimit(g.lv), "\u3073\u3087\u3046 \u3044\u306A\u3044") + (g.pot ? "(\uD83E\uDDEA".concat(g.pot, "\u3053)") : "");
+  }
 }
 
 // ===== 問題作成 =====
@@ -2289,6 +2346,7 @@ var qs = [],
 var qStart = 0,
   runQ = [],
   skipped = []; // 1問ごとの記録(にがてチェック用)
+var game = null; // ★チャレンジ中の情報 {lv, pot, used, over}。★を出さないときは null
 
 // テンキー作成
 (function buildPad() {
@@ -2355,6 +2413,19 @@ function startQuiz() {
   playing = false;
   runQ = [];
   skipped = [];
+  game = null;
+  if (showMarks() && course !== "F") {
+    var g = gameOf(user.key, course);
+    if (g.lv < 3) game = {
+      lv: g.lv,
+      pot: g.pot,
+      used: 0,
+      over: false
+    };
+  }
+  $("quiz").classList.toggle("gameon", !!game);
+  $("gMsg").textContent = "";
+  updateGame();
   $("quiz").classList.toggle("flash", course === "F");
   $("quiz").classList.toggle("pairmode", course === "F" && settings.flash === "pair");
   $("qCourse").textContent = courseName(course);
@@ -2383,12 +2454,48 @@ function startQuiz() {
       playing = true;
       showQuestion();
       startTime = Date.now();
+      if (game) game.started = true;
       timer = setInterval(function () {
         $("qTime").textContent = ((Date.now() - startTime) / 1000).toFixed(1);
+        updateGame();
       }, 100);
     }
   };
   _step();
+}
+// ★チャレンジ:のこり時間のバーとポーション
+function gameLimit() {
+  return starLimit(game.lv) + game.used * settings.potionSec;
+}
+function updateGame() {
+  if (!game) return;
+  var limit = gameLimit(),
+    el = game.started ? (Date.now() - startTime) / 1000 : 0;
+  var left = Math.max(0, limit - el),
+    r = limit > 0 ? left / limit : 0;
+  var f = $("hpFill");
+  f.style.width = (r * 100).toFixed(1) + "%";
+  f.className = "hpfill" + (r < 0.25 ? " low" : r < 0.5 ? " mid" : "");
+  $("hpText").textContent = "".concat(starText(game.lv + 1), " \u307E\u3067 \u306E\u3053\u308A ").concat(Math.ceil(left), "\u3073\u3087\u3046");
+  var failed = miss > 0 || skipped.length > 0;
+  $("potBtn").textContent = "\uD83E\uDDEA\xD7".concat(game.pot, " +").concat(settings.potionSec, "\u3073\u3087\u3046");
+  $("potBtn").disabled = !playing || game.pot <= 0 || failed;
+  if (playing && left <= 0 && !game.over && !failed) {
+    game.over = true;
+    $("gMsg").textContent = game.pot > 0 ? "じかんぎれ!🧪ポーションで じかんを ふやせるよ" : "じかんぎれ!でも さいごまで ノーミスなら ポーション ゲット!がんばれ!";
+  }
+}
+function usePotion() {
+  if (!game || !playing || game.pot <= 0 || miss > 0 || skipped.length > 0) return;
+  game.pot--;
+  game.used++;
+  game.over = false;
+  tick(990);
+  setTimeout(function () {
+    return tick(1320);
+  }, 90);
+  $("gMsg").textContent = "\uD83E\uDDEA +".concat(settings.potionSec, "\u3073\u3087\u3046!");
+  updateGame();
 }
 // 効果音(音声ファイルを使わず、その場で音を作る)
 var audioCtx = null;
@@ -2518,6 +2625,10 @@ function checkAnswer() {
     void box.offsetWidth;
     box.classList.add("ng");
     $("qMsg").textContent = "ちがうよ。もういちど!";
+    if (game && miss === 1) {
+      $("gMsg").textContent = "こんかいは ★なし。さいごまで がんばろう!";
+      updateGame();
+    }
     input = "";
     setTimeout(function () {
       if ($("aBox").classList.contains("ng")) $("aBox").textContent = "";
@@ -2554,6 +2665,10 @@ function _skipQuestion() {
             r: "skip"
           });
           skipped.push(qs[qi]);
+          if (game && skipped.length === 1 && miss === 0) {
+            $("gMsg").textContent = "こんかいは ★なし。さいごまで がんばろう!";
+            updateGame();
+          }
           stopSpeak();
           qi++;
           if (qi >= qs.length) finishQuiz();else showQuestion();
@@ -2619,6 +2734,8 @@ function finishQuiz() {
   clearInterval(timer);
   stopSpeak();
   var sec = Math.round((Date.now() - startTime) / 100) / 10;
+  var usedPot = game ? game.used : 0;
+  var gBefore = course !== "F" ? gameOf(user.key, course) : null;
   var r = records[user.key] = records[user.key] || {};
   var rec = r[course] = r[course] || {
     dev: {}
@@ -2652,7 +2769,8 @@ function finishQuiz() {
     t: sec,
     m: miss,
     s: skipped.length,
-    q: qs.length
+    q: qs.length,
+    p: usedPot
   });
   save(KEY_HIST, hist);
   // 1問ごとの記録・連続日数
@@ -2688,10 +2806,18 @@ function finishQuiz() {
   $("fCourse").textContent = "".concat(courseName(course), "(").concat(qs.length, "\u554F)");
   $("fTime").textContent = fmt(sec);
   $("fMiss").textContent = "\u307E\u3061\u304C\u3044:".concat(miss, "\u56DE") + (hasSkip ? " / \u30B9\u30AD\u30C3\u30D7:".concat(skipped.length, "\u554F") : "");
+  var gx = gBefore && showMarks() ? {
+    before: gBefore,
+    after: gameOf(user.key, course),
+    on: !!game
+  } : null;
+  game = null;
+  $("quiz").classList.remove("gameon");
   showPraise(sec, before, isBest, {
     hasSkip: hasSkip,
     prevMiss: prevMiss,
-    streak: st.streak
+    streak: st.streak,
+    game: gx
   });
   document.querySelectorAll(".personal-only").forEach(function (el) {
     return el.style.display = settings.shared ? "none" : "";
@@ -2843,6 +2969,20 @@ function showPraise(sec, before, isBest, ex) {
     say = say || "じこベストだね";
   }
   if (!ex.hasSkip && before.best == null) lines.push("はじめての きろく!");
+  // ★とポーション
+  var gameLines = [];
+  if (ex.game) {
+    var gb = ex.game.before,
+      ga = ex.game.after;
+    if (ga.lv > gb.lv) {
+      lines.unshift("".concat(starText(ga.lv), " \u306B \u306A\u3063\u305F\u3088!"));
+      pic = "star";
+      head = "やったね!";
+      say = ga.lv >= 3 ? "ほしみっつ、たっせい!" : "ほしが ふえたね";
+    }
+    if (ga.got > gb.got) gameLines.push("\uD83E\uDDEA\u30DD\u30FC\u30B7\u30E7\u30F3\u3092 1\u3053 \u30B2\u30C3\u30C8!(\u3082\u3063\u3066\u3044\u308B \u304B\u305A:".concat(ga.pot, "\u3053)") + (ga.lv === gb.lv && ex.game.on ? " じかんぎれでも ノーミス、えらい!" : ""));
+    if (ga.lv < 3) gameLines.push("\u3064\u304E\u306E\u2605:\u30CE\u30FC\u30DF\u30B9\u3067 ".concat(starLimit(ga.lv), "\u3073\u3087\u3046 \u3044\u306A\u3044"));
+  }
   // 順位
   // 個人端末モードでは、ほかの人との比較(順位・ランクイン)を出さない
   var compare = settings.shared;
@@ -2893,6 +3033,7 @@ function showPraise(sec, before, isBest, ex) {
     if (!say && effort.length && (ex.streak >= 2 || MILE.indexOf(total) >= 0)) say = effort[0].replace(/!.*/, "");
   }
   // ほめることがなければ、はげます
+  effort.unshift.apply(effort, gameLines);
   if (!lines.length && !effort.length) {
     lines.push("よく がんばったね!");
     if (before.best != null) lines.push("\u3064\u304E\u306F ".concat(before.best.toFixed(1), "\u3073\u3087\u3046 \u3092 \u3081\u3056\u305D\u3046!"));
@@ -3123,7 +3264,7 @@ function redCount(k) {
 }
 
 // ===== 実施結果の一覧(管理者) =====
-var H_COLS = [["y", "年"], ["c", "組"], ["n", "番号"], ["co", "コース"], ["d", "実施日時"], ["t", "タイム(秒)"], ["m", "まちがい"], ["s", "スキップ"], ["q", "問題数"]];
+var H_COLS = [["y", "年"], ["c", "組"], ["n", "番号"], ["co", "コース"], ["d", "実施日時"], ["t", "タイム(秒)"], ["m", "まちがい"], ["s", "スキップ"], ["q", "問題数"], ["p", "ポーション"]];
 var hColOn = {
   y: 1,
   c: 1,
@@ -3133,7 +3274,8 @@ var hColOn = {
   t: 1,
   m: 1,
   s: 1,
-  q: 1
+  q: 1,
+  p: 1
 };
 function fillSel(id, items) {
   var el = $(id),
@@ -3212,7 +3354,7 @@ function histRows() {
 }
 function histCell(e, k) {
   var p = e.k.split("-");
-  return k === "y" ? p[0] : k === "c" ? p[1] : k === "n" ? p[2] : k === "co" ? courseName(e.c) : k === "d" ? fmtDate(e.d) : k === "t" ? e.t.toFixed(1) : k === "m" ? e.m : k === "s" ? e.s : e.q;
+  return k === "y" ? p[0] : k === "c" ? p[1] : k === "n" ? p[2] : k === "co" ? courseName(e.c) : k === "d" ? fmtDate(e.d) : k === "t" ? e.t.toFixed(1) : k === "m" ? e.m : k === "s" ? e.s : k === "p" ? e.p || 0 : e.q;
 }
 function renderHist() {
   var rows = histRows(),
@@ -3341,8 +3483,8 @@ function renderEffort() {
   mk(settings.maxClass, effC, "組", function (v) {
     effC = v;
   });
-  // ★の数(ノーミスの回数。成績の記録と実施ごとの記録から)
-  var phm = perfectHistMap();
+  // ★の段階(実施ごとの記録から。制限時間とポーションで決まる)
+  var gm = gameMap();
   var html = "<tr><th>番号</th>" + COURSES.map(function (c) {
     return "<th>".concat(c === "R" ? "ラ" : c === "F" ? "F81" : c + "の段", "</th>");
   }).join("") + "<th>合計</th><th>★</th></tr>";
@@ -3354,7 +3496,7 @@ function renderEffort() {
     COURSES.forEach(function (c) {
       var x = summary(records[k] && records[k][c]);
       var cnt = x ? x.count : 0,
-        sn = cnt ? starCount(k, c, phm) : 0;
+        sn = cnt ? gameOf(k, c, gm).lv : 0;
       tot += cnt;
       if (cnt && sn) stars++;
       var cls = !cnt ? "e-none" : c === "F" ? "e-cnt" : sn ? "e-star e-s" + sn : "e-tri",
@@ -3385,8 +3527,9 @@ function renderEffort() {
       c = _effSel$split2[1],
       p = k.split("-"),
       x = summary(records[k] && records[k][c]);
-    var sn = starCount(k, c, phm);
-    $("effDetail").innerHTML = "".concat(p[0], "\u5E74").concat(p[1], "\u7D44 ").concat(p[2], "\u756A ").concat(courseName(c), "<br>") + (!x || !x.count ? "まだ 取り組んでいません" : "".concat(x.count, "\u56DE / \u30D9\u30B9\u30C8 ").concat(x.best != null ? x.best.toFixed(1) + "秒" : "-", " / ").concat(c === "F" ? "フラッシュ81(★なし)" : sn ? starText(sn) + (sn >= 3 ? " ノーミス3回以上" : " \u30CE\u30FC\u30DF\u30B9".concat(sn, "\u56DE")) : "△ まだノーミスなし") + (x.lastDate ? " / \u6700\u5F8C\u306E\u5B9F\u65BD ".concat(fmtDate(x.lastDate)) : ""));
+    var g = gameOf(k, c, gm),
+      sn = g.lv;
+    $("effDetail").innerHTML = "".concat(p[0], "\u5E74").concat(p[1], "\u7D44 ").concat(p[2], "\u756A ").concat(courseName(c), "<br>") + (!x || !x.count ? "まだ 取り組んでいません" : "".concat(x.count, "\u56DE / \u30D9\u30B9\u30C8 ").concat(x.best != null ? x.best.toFixed(1) + "秒" : "-", " / ").concat(c === "F" ? "フラッシュ81(★なし)" : (sn ? starText(sn) : g.got ? "☆ ★はまだ" : "△ まだノーミスなし") + " / \u30CE\u30FC\u30DF\u30B9".concat(g.got, "\u56DE / \uD83E\uDDEA\u306E\u3053\u308A").concat(g.pot, "\u3053(\u3064\u304B\u3063\u305F").concat(g.used, "\u3053)")) + (x.lastDate ? " / \u6700\u5F8C\u306E\u5B9F\u65BD ".concat(fmtDate(x.lastDate)) : ""));
   } else $("effDetail").textContent = "マスを おすと くわしく みられるよ";
 }
 
@@ -3525,7 +3668,7 @@ function csvLines(onlyKey) {
     });
   });
   // 実施ごとの記録(履歴)。コース欄が「H3」「HR」の行。
-  // 列の意味:年,組,番号,Hコース,端末ID,タイム秒,まちがい数,スキップ数,問題数,実施日時
+  // 列の意味:年,組,番号,Hコース,端末ID,タイム秒,まちがい数,スキップ数,問題数,実施日時,ポーション使用数(v0.33から)
   allHist().sort(function (a, b) {
     return a.k + a.d < b.k + b.d ? -1 : 1;
   }).forEach(function (e) {
@@ -3535,7 +3678,7 @@ function csvLines(onlyKey) {
       y = _e$k$split2[0],
       c = _e$k$split2[1],
       n = _e$k$split2[2];
-    lines.push([y, c, n, "H" + e.c, e.dev, e.t, e.m, e.s, e.q, e.d].join(","));
+    lines.push([y, c, n, "H" + e.c, e.dev, e.t, e.m, e.s, e.q, e.d, e.p || 0].join(","));
   });
   return lines;
 }
@@ -3719,7 +3862,8 @@ function importText(text) {
           t: Number(v[5]) || 0,
           m: Number(v[6]) || 0,
           s: Number(v[7]) || 0,
-          q: Number(v[8]) || 0
+          q: Number(v[8]) || 0,
+          p: Number(v[10]) || 0
         });
         hn++;
         return;
@@ -3863,6 +4007,10 @@ function showSettings() {
   $("sShared").value = settings.shared ? "1" : "0";
   $("sMarkP").value = settings.markP;
   $("sMarkS").value = settings.markS;
+  $("sStar1").value = settings.star1;
+  $("sStar2").value = settings.star2;
+  $("sStar3").value = settings.star3;
+  $("sPotionSec").value = settings.potionSec;
   showPwState();
   showSyncState();
   $("sSlowRatio").value = settings.slowRatio;
@@ -3900,6 +4048,10 @@ function saveSettings() {
     slowRatio: clampNum($("sSlowRatio").value, 1, 5, 2),
     slowSec: clampNum($("sSlowSec").value, 0, 30, 5),
     errPct: clampInt($("sErrPct").value, 5, 100),
+    star1: clampInt($("sStar1").value, 10, 999),
+    star2: clampInt($("sStar2").value, 10, 999),
+    star3: clampInt($("sStar3").value, 10, 999),
+    potionSec: clampInt($("sPotionSec").value, 1, 120),
     autoNext: $("sAutoNext").checked
   };
   save(KEY_SET, settings);
